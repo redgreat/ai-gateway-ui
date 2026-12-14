@@ -2,6 +2,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
+import { PageTable, PageToolbar, QueryBar } from '@/components';
+import type { PageTableColumn } from '@/components';
 import { systemsApi } from '@/api';
 import type { SystemInfo } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -27,11 +29,48 @@ const form = reactive({
   remark: '',
 });
 
-function formatTime(value: string) {
-  return value
-? new Date(value).toLocaleString('zh-CN', { hour12: false })
-: '-';
-}
+const columns: PageTableColumn[] = [
+  {
+key: 'system_code',
+label: '系统编码',
+width: 140,
+tooltip: false,
+},
+  { key: 'name', label: '名称', minWidth: 140 },
+  {
+key: 'access_mode',
+label: '接入方式',
+width: 130,
+tooltip: false,
+},
+  {
+key: 'required_fields',
+label: '必传字段',
+width: 130,
+tooltip: false,
+},
+  {
+key: 'status',
+label: '状态',
+width: 90,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'created_at',
+label: '创建时间',
+width: 170,
+format: 'time',
+},
+  {
+key: 'actions',
+label: '操作',
+width: 160,
+fixed: 'right',
+tooltip: false,
+},
+];
+
 function errMsg(error: unknown) {
   return (error as ApiFail)?.message || '操作失败';
 }
@@ -47,6 +86,17 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function onSearch() {
+  query.page = 1;
+  load();
+}
+
+function onReset() {
+  query.keyword = '';
+  query.page = 1;
+  load();
 }
 
 function openCreate() {
@@ -131,68 +181,57 @@ onMounted(load);
 
 <template>
   <div>
-    <el-card>
-      <div class="toolbar">
-        <el-input v-model="query.keyword" placeholder="系统编码 / 名称" clearable style="width: 220px" @change="load" />
+    <PageToolbar title="系统对接" subtitle="业务系统登记与接入契约">
+      <template #right>
         <el-button v-permission="'system:edit'" type="primary" :icon="Plus" @click="openCreate">登记系统</el-button>
-      </div>
+      </template>
+      <template #filters>
+        <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
+          <el-input v-model="query.keyword" placeholder="系统编码 / 名称" clearable @keyup.enter="onSearch" />
+        </QueryBar>
+      </template>
+    </PageToolbar>
 
-      <el-table v-loading="loading" :data="rows" style="margin-top: 12px">
-        <el-table-column prop="system_code" label="系统编码" width="140">
-          <template #default="{ row }">
-            <code class="code">{{ row.system_code }}</code>
-          </template>
-        </el-table-column>
-        <el-table-column prop="name" label="名称" min-width="140" />
-        <el-table-column prop="access_mode" label="接入方式" width="130">
-          <template #default="{ row }">
-            <el-tag size="small" effect="plain">{{ row.access_mode }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="必传字段" width="130">
-          <template #default="{ row }">
-            <span v-if="row.required_fields">
-              {{ ['module', 'user'].filter((f) => row.required_fields?.[f] !== false).join(' / ') || '仅 system' }}
-            </span>
-            <span v-else>module / user</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
-              {{ row.status === 'ACTIVE' ? '已启用' : '已停用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" width="170">
-          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <el-button v-permission="'system:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button
-              v-if="row.status !== 'ACTIVE'"
-              v-permission="'system:edit'"
-              link
-              type="success"
-              @click="onToggle(row, true)"
-            >
-启用
-</el-button>
-            <el-button v-else v-permission="'system:edit'" link type="danger" @click="onToggle(row, false)">停用</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.size"
-        :total="total"
-        layout="total, prev, pager, next"
-        style="margin-top: 12px; justify-content: flex-end"
-        @current-change="load"
-      />
-    </el-card>
+    <PageTable
+      v-model:page="query.page"
+      :columns="columns"
+      :rows="rows"
+      :loading="loading"
+      :total="total"
+      :page-size="query.size"
+      @page-change="load"
+    >
+      <template #system_code="{ row }">
+        <code class="code">{{ row.system_code }}</code>
+      </template>
+      <template #access_mode="{ row }">
+        <el-tag size="small" effect="plain">{{ row.access_mode }}</el-tag>
+      </template>
+      <template #required_fields="{ row }">
+        <span v-if="row.required_fields">
+          {{ ['module', 'user'].filter((f) => row.required_fields?.[f] !== false).join(' / ') || '仅 system' }}
+        </span>
+        <span v-else>module / user</span>
+      </template>
+      <template #status="{ row }">
+        <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
+          {{ row.status === 'ACTIVE' ? '已启用' : '已停用' }}
+        </el-tag>
+      </template>
+      <template #actions="{ row }">
+        <el-button v-permission="'system:edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
+        <el-button
+          v-if="row.status !== 'ACTIVE'"
+          v-permission="'system:edit'"
+          link
+          type="success"
+          @click="onToggle(row, true)"
+        >
+          启用
+        </el-button>
+        <el-button v-else v-permission="'system:edit'" link type="danger" @click="onToggle(row, false)">停用</el-button>
+      </template>
+    </PageTable>
 
     <el-dialog v-model="formVisible" :title="editing ? '编辑系统' : '登记系统'" width="520px">
       <el-form :model="form" label-width="110px">
@@ -234,13 +273,6 @@ onMounted(load);
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  gap: 12px;
-}
-.toolbar .el-button {
-  margin-left: auto;
-}
 .code {
   background: #f5f6fa;
   padding: 2px 6px;

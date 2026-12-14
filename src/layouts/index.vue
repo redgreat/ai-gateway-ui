@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessageBox } from 'element-plus';
 import {
   ArrowDown,
+  Collection,
   Connection,
   DataAnalysis,
   Document,
@@ -11,6 +12,7 @@ import {
   Monitor,
   Operation,
   PieChart,
+  Setting,
   User,
   UserFilled,
 } from '@element-plus/icons-vue';
@@ -101,6 +103,18 @@ title: '角色与菜单',
 icon: UserFilled,
 widget: 'staff:view',
 },
+      {
+path: '/dicts',
+title: '字典管理',
+icon: Collection,
+widget: 'setting:view',
+},
+      {
+path: '/settings',
+title: '系统设置',
+icon: Setting,
+widget: 'setting:view',
+},
     ],
   },
 ];
@@ -129,7 +143,7 @@ async function onCommand(command: string) {
         <span class="logo-mark">GW</span>
         <span class="logo-text">AI 网关管理台</span>
       </div>
-      <el-menu :default-active="activeMenu" router class="menu" background-color="#001529" text-color="#a6adb4" active-text-color="#fff">
+      <el-menu :default-active="activeMenu" router class="menu" background-color="transparent" text-color="#cbd5e1" active-text-color="#ffffff">
         <template v-for="group in menuGroups" :key="group.title">
           <el-sub-menu v-if="visibleItems(group).length > 1" :index="group.title">
             <template #title><span>{{ group.title }}</span></template>
@@ -173,7 +187,9 @@ async function onCommand(command: string) {
   height: 100vh;
 }
 .aside {
-  background: #001529;
+  background: var(--sidebar-bg);
+  backdrop-filter: blur(10px);
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.12);
 }
 .logo {
   display: flex;
@@ -185,20 +201,42 @@ async function onCommand(command: string) {
   font-weight: 600;
 }
 .logo-mark {
-  background: #2f54eb;
-  border-radius: 6px;
+  background: var(--accent);
+  border-radius: var(--radius-md);
   padding: 2px 8px;
   font-size: 13px;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
 }
 .menu {
   border-right: none;
+  padding: 8px;
+}
+.menu :deep(.el-menu-item) {
+  border-radius: var(--radius-md);
+  margin-bottom: 2px;
+  height: 44px;
+}
+.menu :deep(.el-menu-item:hover) {
+  background: var(--sidebar-hover);
+}
+.menu :deep(.el-menu-item.is-active) {
+  background: var(--sidebar-active);
+  color: var(--sidebar-active-color);
+}
+.menu :deep(.el-sub-menu__title) {
+  border-radius: var(--radius-md);
+}
+.menu :deep(.el-sub-menu__title:hover) {
+  background: var(--sidebar-hover);
 }
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fff;
+  border-bottom: 1px solid var(--border-light);
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  backdrop-filter: blur(8px);
+  height: var(--topbar-height);
 }
 .user-entry {
   cursor: pointer;
@@ -207,7 +245,7 @@ async function onCommand(command: string) {
   gap: 4px;
 }
 .main {
-  background: #f5f6fa;
-  padding: 16px;
+  background: var(--bg-primary);
+  padding: var(--content-padding);
 }
 </style>

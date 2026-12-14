@@ -2,6 +2,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
+import { PageTable, PageToolbar, QueryBar } from '@/components';
+import type { PageTableColumn } from '@/components';
 import { keysApi, systemsApi } from '@/api';
 import type { ApiKeyItem, SystemInfo } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -33,9 +35,48 @@ const plaintext = ref('');
 
 function formatTime(value: string) {
   return value
-? new Date(value).toLocaleString('zh-CN', { hour12: false })
-: '-';
+    ? new Date(value).toLocaleString('zh-CN', { hour12: false })
+    : '-';
 }
+
+const columns: PageTableColumn[] = [
+  { key: 'name', label: '名称', minWidth: 140 },
+  {
+key: 'key_prefix',
+label: '前缀',
+width: 130,
+tooltip: false,
+},
+  { key: 'key_type', label: '类型', width: 110 },
+  { key: 'owner_type', label: '归属', width: 110 },
+  {
+key: 'status',
+label: '状态',
+width: 90,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'expires_at',
+label: '过期时间',
+width: 160,
+tooltip: false,
+},
+  {
+key: 'last_used_at',
+label: '最近使用',
+width: 160,
+tooltip: false,
+},
+  {
+key: 'actions',
+label: '操作',
+width: 120,
+fixed: 'right',
+tooltip: false,
+},
+];
+
 function errMsg(error: unknown) {
   return (error as ApiFail)?.message || '操作失败';
 }
@@ -51,6 +92,18 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function onSearch() {
+  query.page = 1;
+  load();
+}
+
+function onReset() {
+  query.keyword = '';
+  query.key_type = '';
+  query.page = 1;
+  load();
 }
 
 async function openCreate() {
@@ -129,63 +182,53 @@ onMounted(load);
 
 <template>
   <div>
-    <el-card>
-      <div class="toolbar">
-        <el-input v-model="query.keyword" placeholder="Key 名称" clearable style="width: 220px" @change="load" />
-        <el-select v-model="query.key_type" placeholder="类型" clearable style="width: 140px" @change="load">
-          <el-option label="模型 Key" value="MODEL" />
-          <el-option label="内部服务 Key" value="INTERNAL_SERVICE" />
-        </el-select>
+    <PageToolbar title="API Key" subtitle="签发与生命周期管理">
+      <template #right>
         <el-button v-permission="'apikey:edit'" type="primary" :icon="Plus" @click="openCreate">签发 Key</el-button>
-      </div>
+      </template>
+      <template #filters>
+        <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
+          <el-input v-model="query.keyword" placeholder="Key 名称" clearable @keyup.enter="onSearch" />
+          <el-select v-model="query.key_type" placeholder="类型" clearable>
+            <el-option label="模型 Key" value="MODEL" />
+            <el-option label="内部服务 Key" value="INTERNAL_SERVICE" />
+          </el-select>
+        </QueryBar>
+      </template>
+    </PageToolbar>
 
-      <el-table v-loading="loading" :data="rows" style="margin-top: 12px">
-        <el-table-column prop="name" label="名称" min-width="140" />
-        <el-table-column prop="key_prefix" label="前缀" width="130">
-          <template #default="{ row }">
-            <code class="code">{{ row.key_prefix }}…</code>
-          </template>
-        </el-table-column>
-        <el-table-column prop="key_type" label="类型" width="110" />
-        <el-table-column prop="owner_type" label="归属" width="110" />
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
-              {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="过期时间" width="160">
-          <template #default="{ row }">{{ row.expires_at ? formatTime(row.expires_at) : '永不过期' }}</template>
-        </el-table-column>
-        <el-table-column label="最近使用" width="160">
-          <template #default="{ row }">{{ row.last_used_at ? formatTime(row.last_used_at) : '未使用' }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.status === 'ACTIVE'"
-              v-permission="'apikey:edit'"
-              link
-              type="danger"
-              @click="onToggle(row, false)"
-            >
-停用
-</el-button>
-            <el-button v-else v-permission="'apikey:edit'" link type="success" @click="onToggle(row, true)">启用</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.size"
-        :total="total"
-        layout="total, prev, pager, next"
-        style="margin-top: 12px; justify-content: flex-end"
-        @current-change="load"
-      />
-    </el-card>
+    <PageTable
+      v-model:page="query.page"
+      :columns="columns"
+      :rows="rows"
+      :loading="loading"
+      :total="total"
+      :page-size="query.size"
+      @page-change="load"
+    >
+      <template #key_prefix="{ row }">
+        <code class="code">{{ row.key_prefix }}…</code>
+      </template>
+      <template #status="{ row }">
+        <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
+          {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
+        </el-tag>
+      </template>
+      <template #expires_at="{ row }">{{ row.expires_at ? formatTime(row.expires_at) : '永不过期' }}</template>
+      <template #last_used_at="{ row }">{{ row.last_used_at ? formatTime(row.last_used_at) : '未使用' }}</template>
+      <template #actions="{ row }">
+        <el-button
+          v-if="row.status === 'ACTIVE'"
+          v-permission="'apikey:edit'"
+          link
+          type="danger"
+          @click="onToggle(row, false)"
+        >
+          停用
+        </el-button>
+        <el-button v-else v-permission="'apikey:edit'" link type="success" @click="onToggle(row, true)">启用</el-button>
+      </template>
+    </PageTable>
 
     <el-dialog v-model="createVisible" title="签发 API Key" width="500px">
       <el-form :model="form" label-width="100px">
@@ -237,13 +280,6 @@ onMounted(load);
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  gap: 12px;
-}
-.toolbar .el-button {
-  margin-left: auto;
-}
 .code {
   background: #f5f6fa;
   padding: 2px 6px;

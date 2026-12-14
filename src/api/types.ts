@@ -161,3 +161,45 @@ export interface CallLog {
   retry_count?: number
   created_at: string
 }
+
+// ---- 字典 ----
+export interface DictType {
+  id: string;
+  type_code: string;
+  type_name: string;
+  is_system: boolean;
+  status: string;
+  remark: string | null;
+  version: number;
+  item_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DictItem {
+  id: string;
+  type_code: string;
+  item_value: string;
+  item_label: string;
+  sort: number;
+  status: string;
+  remark: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// ---- 系统设置 ----
+export interface SettingItem {
+  id: string;
+  setting_key: string;
+  setting_value: unknown;
+  value_type: 'string' | 'number' | 'boolean' | 'json';
+  setting_name: string;
+  is_secret: boolean;
+  configured?: boolean;
+  remark: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}

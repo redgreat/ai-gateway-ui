@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { PageCard, PageToolbar } from '@/components';
 import { useAuthStore } from '@/stores/auth';
 import type { MenuNode } from '@/stores/auth';
 
@@ -39,9 +40,10 @@ const menuTree = computed<TreeNode[]>(() => {
 
 <template>
   <div>
-    <el-card>
-      <el-alert type="info" :closable="false" style="margin-bottom: 12px"
-        title="角色与菜单由用户中心（UCS）下发。本页展示当前账号可见的菜单树与按钮权限；调整角色请到用户中心操作。" />
+    <PageToolbar title="角色与菜单" subtitle="UCS 下发的菜单树与按钮权限" />
+    <el-alert type="info" :closable="false" style="margin-bottom: 12px"
+      title="角色与菜单由用户中心（UCS）下发。本页展示当前账号可见的菜单树与按钮权限；调整角色请到用户中心操作。" />
+    <PageCard>
       <template v-if="menuTree.length">
         <el-tree :data="menuTree" node-key="id" default-expand-all :props="{ label: 'label', children: 'children' }">
           <template #default="{ data }">
@@ -58,7 +60,7 @@ const menuTree = computed<TreeNode[]>(() => {
         <div class="section-title">我的按钮权限（{{ auth.widgets.length }}）</div>
         <el-tag v-for="w in auth.widgets" :key="w" size="small" effect="plain" style="margin: 0 6px 6px 0">{{ w }}</el-tag>
       </div>
-    </el-card>
+    </PageCard>
   </div>
 </template>
 

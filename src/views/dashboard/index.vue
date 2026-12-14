@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { PageToolbar } from '@/components';
 import { logsApi } from '@/api';
 
 const cards = ref([
@@ -30,6 +31,7 @@ onMounted(async () => {
 
 <template>
   <div>
+    <PageToolbar title="概览" subtitle="网关运行核心指标" />
     <el-row :gutter="16">
       <el-col v-for="card in cards" :key="card.title" :span="6">
         <el-card shadow="hover">
@@ -48,16 +50,18 @@ onMounted(async () => {
 
 <style scoped>
 .stat-title {
-  color: #909399;
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: var(--font-size-label);
 }
 .stat-value {
   font-size: 28px;
-  font-weight: 600;
+  font-weight: 700;
   margin: 8px 0;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
 }
 .stat-sub {
-  color: #c0c4cc;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-label);
 }
 </style>

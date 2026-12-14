@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { PageTable, PageToolbar, QueryBar } from '@/components';
+import type { PageTableColumn } from '@/components';
 import { logsApi } from '@/api';
 import type { CallLog } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -27,6 +28,60 @@ function formatTime(value: string) {
 ? new Date(value).toLocaleString('zh-CN', { hour12: false })
 : '-';
 }
+const columns: PageTableColumn[] = [
+  {
+key: 'created_at',
+label: '时间',
+width: 160,
+format: 'time',
+},
+  { key: 'system_code', label: '系统', width: 100 },
+  { key: 'module', label: '模块', width: 130 },
+  { key: 'user_login', label: '使用人', width: 100 },
+  { key: 'alias', label: '别名', width: 130 },
+  { key: 'upstream_model', label: '上游模型', width: 130 },
+  {
+key: 'status',
+label: '状态',
+width: 90,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'total_tokens',
+label: 'Token',
+width: 100,
+align: 'right',
+},
+  {
+key: 'latency_ms',
+label: '延迟',
+width: 90,
+align: 'right',
+tooltip: false,
+},
+  {
+key: 'is_stream',
+label: '流式',
+width: 70,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'error_code',
+label: '错误码',
+width: 150,
+tooltip: false,
+},
+  {
+key: 'actions',
+label: '操作',
+width: 70,
+fixed: 'right',
+tooltip: false,
+},
+];
+
 function errMsg(error: unknown) {
   return (error as ApiFail)?.message || '操作失败';
 }
@@ -44,6 +99,21 @@ async function load() {
   }
 }
 
+function onSearch() {
+  query.page = 1;
+  load();
+}
+
+function onReset() {
+  query.system_code = '';
+  query.module = '';
+  query.user_login = '';
+  query.alias = '';
+  query.status = '';
+  query.page = 1;
+  load();
+}
+
 function openDetail(row: CallLog) {
   detail.value = row;
   detailVisible.value = true;
@@ -54,69 +124,47 @@ onMounted(load);
 
 <template>
   <div>
-    <el-card>
-      <div class="filters">
-        <el-input v-model="query.system_code" placeholder="系统编码" clearable style="width: 150px" @change="load" />
-        <el-input v-model="query.module" placeholder="模块" clearable style="width: 150px" @change="load" />
-        <el-input v-model="query.user_login" placeholder="使用人" clearable style="width: 130px" @change="load" />
-        <el-input v-model="query.alias" placeholder="模型别名" clearable style="width: 150px" @change="load" />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 130px" @change="load">
-          <el-option label="成功" value="SUCCESS" />
-          <el-option label="失败" value="FAILED" />
-          <el-option label="被拒绝" value="REJECTED" />
-        </el-select>
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
-      </div>
+    <PageToolbar title="调用日志" subtitle="全量调用明细与追踪">
+      <template #filters>
+        <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
+          <el-input v-model="query.system_code" placeholder="系统编码" clearable style="width: 140px" @keyup.enter="onSearch" />
+          <el-input v-model="query.module" placeholder="模块" clearable style="width: 130px" @keyup.enter="onSearch" />
+          <el-input v-model="query.user_login" placeholder="使用人" clearable style="width: 120px" @keyup.enter="onSearch" />
+          <el-input v-model="query.alias" placeholder="模型别名" clearable style="width: 140px" @keyup.enter="onSearch" />
+          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+            <el-option label="成功" value="SUCCESS" />
+            <el-option label="失败" value="FAILED" />
+            <el-option label="被拒绝" value="REJECTED" />
+          </el-select>
+        </QueryBar>
+      </template>
+    </PageToolbar>
 
-      <el-table v-loading="loading" :data="rows" style="margin-top: 12px" size="small">
-        <el-table-column label="时间" width="160">
-          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column prop="system_code" label="系统" width="100" />
-        <el-table-column prop="module" label="模块" width="130" show-overflow-tooltip />
-        <el-table-column prop="user_login" label="使用人" width="100" show-overflow-tooltip />
-        <el-table-column prop="alias" label="别名" width="130" show-overflow-tooltip />
-        <el-table-column prop="upstream_model" label="上游模型" width="130" show-overflow-tooltip />
-        <el-table-column label="状态" width="80">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'SUCCESS' ? 'success' : row.status === 'REJECTED' ? 'warning' : 'danger'" size="small">
-              {{ row.status }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="Token" width="100" align="right">
-          <template #default="{ row }">{{ row.total_tokens ?? '-' }}</template>
-        </el-table-column>
-        <el-table-column label="延迟" width="90" align="right">
-          <template #default="{ row }">{{ row.latency_ms != null ? `${row.latency_ms}ms` : '-' }}</template>
-        </el-table-column>
-        <el-table-column label="流式" width="60">
-          <template #default="{ row }">{{ row.is_stream ? '是' : '否' }}</template>
-        </el-table-column>
-        <el-table-column prop="error_code" label="错误码" width="150" show-overflow-tooltip>
-          <template #default="{ row }">
-            <span v-if="row.error_code" class="err">{{ row.error_code }}</span>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="70" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.size"
-        :total="total"
-        layout="total, prev, pager, next, sizes"
-        :page-sizes="[20, 50, 100]"
-        style="margin-top: 12px; justify-content: flex-end"
-        @current-change="load"
-        @size-change="load"
-      />
-    </el-card>
+    <PageTable
+      v-model:page="query.page"
+      v-model:page-size="query.size"
+      :columns="columns"
+      :rows="rows"
+      :loading="loading"
+      :total="total"
+      :page-sizes="[20, 50, 100]"
+      @page-change="load"
+    >
+      <template #status="{ row }">
+        <el-tag :type="row.status === 'SUCCESS' ? 'success' : row.status === 'REJECTED' ? 'warning' : 'danger'" size="small">
+          {{ row.status }}
+        </el-tag>
+      </template>
+      <template #latency_ms="{ row }">{{ row.latency_ms != null ? `${row.latency_ms}ms` : '-' }}</template>
+      <template #is_stream="{ row }">{{ row.is_stream ? '是' : '否' }}</template>
+      <template #error_code="{ row }">
+        <span v-if="row.error_code" class="err">{{ row.error_code }}</span>
+        <span v-else>-</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
+      </template>
+    </PageTable>
 
     <el-drawer v-model="detailVisible" title="调用详情" size="520px">
       <template v-if="detail">
@@ -147,11 +195,6 @@ onMounted(load);
 </template>
 
 <style scoped>
-.filters {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
 .err {
   color: #f56c6c;
   font-size: 12px;

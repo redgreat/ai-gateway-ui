@@ -4,11 +4,14 @@ import type {
   CallLog,
   Channel,
   ChannelModel,
+  DictItem,
+  DictType,
   ModelAlias,
   ModelRevision,
   Page,
   RoutingKill,
   RoutingRule,
+  SettingItem,
   StaffItem,
   SystemInfo,
 } from './types';
@@ -90,4 +93,25 @@ export const staffApi = {
 export const logsApi = {
   list: (params: Record<string, unknown>) => request.get<Page<CallLog>>('/api/v1/admin/call-logs', { params }),
   detail: (requestId: string) => request.get<CallLog>(`/api/v1/admin/call-logs/${requestId}`),
+};
+
+// ---- 字典 ----
+export const dictApi = {
+  listTypes: (params: Record<string, unknown>) => request.get<Page<DictType>>('/api/v1/admin/dict-types', { params }),
+  createType: (body: Record<string, unknown>) => request.post<DictType>('/api/v1/admin/dict-types', body),
+  updateType: (code: string, body: Record<string, unknown>) => request.put<DictType>(`/api/v1/admin/dict-types/${code}`, body),
+  listItems: (code: string) => request.get<{ items: DictItem[] }>(`/api/v1/admin/dict-types/${code}/items`),
+  enabledItems: (code: string) => request.get<{ items: DictItem[] }>('/api/v1/admin/dict-items/enabled', {
+params: { type_code: code },
+}),
+  createItem: (code: string, body: Record<string, unknown>) => request.post<DictItem>(`/api/v1/admin/dict-types/${code}/items`, body),
+  updateItem: (id: string, body: Record<string, unknown>) => request.put<DictItem>(`/api/v1/admin/dict-items/${id}`, body),
+  removeItem: (id: string) => request.delete(`/api/v1/admin/dict-items/${id}`),
+};
+
+// ---- 系统设置 ----
+export const settingsApi = {
+  list: () => request.get<{ total: number; items: SettingItem[] }>('/api/v1/admin/settings'),
+  create: (body: Record<string, unknown>) => request.post<SettingItem>('/api/v1/admin/settings', body),
+  update: (key: string, value: string) => request.put<SettingItem>(`/api/v1/admin/settings/${key}`, { value }),
 };

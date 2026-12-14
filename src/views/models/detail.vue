@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import { PageToolbar } from '@/components';
 import { channelsApi, modelsApi } from '@/api';
 import type { AliasRoute, ModelAlias, ModelRevision } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -135,6 +136,7 @@ onMounted(load);
 
 <template>
   <div v-loading="loading">
+    <PageToolbar v-if="alias" title="模型别名详情" :subtitle="alias.alias" />
     <el-card v-if="alias">
       <template #header>
         <div class="header">

@@ -2,6 +2,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { CircleClose, Plus } from '@element-plus/icons-vue';
+import { PageTable, PageToolbar, QueryBar } from '@/components';
+import type { PageTableColumn } from '@/components';
 import { routingApi } from '@/api';
 import type { RoutingKill, RoutingRule } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -71,11 +73,73 @@ user: '',
 function windowText(unit: string) {
   return { MINUTE: '分钟', HOUR: '小时', DAY: '天' }[unit] || unit;
 }
-function formatTime(value: string) {
-  return value
-? new Date(value).toLocaleString('zh-CN', { hour12: false })
-: '-';
-}
+const ruleColumns: PageTableColumn[] = [
+  {
+key: 'layer',
+label: '层级',
+width: 110,
+tooltip: false,
+},
+  {
+key: 'target_key',
+label: '限流对象',
+minWidth: 170,
+tooltip: false,
+},
+  {
+key: 'threshold',
+label: '限额',
+width: 170,
+tooltip: false,
+},
+  { key: 'action', label: '动作', width: 90 },
+  {
+key: 'is_enabled',
+label: '启用',
+width: 80,
+align: 'center',
+tooltip: false,
+},
+  { key: 'remark', label: '备注', minWidth: 120 },
+  {
+key: 'actions',
+label: '操作',
+width: 120,
+fixed: 'right',
+tooltip: false,
+},
+];
+
+const killColumns: PageTableColumn[] = [
+  {
+key: 'target_key',
+label: '关停对象',
+minWidth: 170,
+tooltip: false,
+},
+  { key: 'reason', label: '原因', minWidth: 150 },
+  {
+key: 'status',
+label: '状态',
+width: 90,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'created_at',
+label: '创建时间',
+width: 170,
+format: 'time',
+},
+  {
+key: 'actions',
+label: '操作',
+width: 90,
+fixed: 'right',
+tooltip: false,
+},
+];
+
 function errMsg(error: unknown) {
   return (error as ApiFail)?.message || '操作失败';
 }
@@ -87,6 +151,17 @@ function buildTarget(fields: Record<string, string>, keys: string[]) {
     if (value) target[key] = value;
   }
   return target;
+}
+
+function onSearchRules() {
+  rulesQuery.page = 1;
+  loadRules();
+}
+
+function onResetRules() {
+  rulesQuery.layer = '';
+  rulesQuery.page = 1;
+  loadRules();
 }
 
 async function loadRules() {
@@ -254,109 +329,89 @@ onMounted(() => {
 
 <template>
   <div>
-    <el-card>
+    <PageToolbar title="路由策略" subtitle="限流规则与立即关停">
+      <template #right>
+        <el-button v-if="tab === 'rules'" v-permission="'routing:edit'" type="primary" :icon="Plus" @click="openRuleCreate">新建规则</el-button>
+        <el-button v-else v-permission="'routing:kill'" type="danger" :icon="CircleClose" @click="openKillCreate">新建关停</el-button>
+      </template>
+      <template v-if="tab === 'rules'" #filters>
+        <QueryBar :loading="loading" @search="onSearchRules" @reset="onResetRules">
+          <el-select v-model="rulesQuery.layer" placeholder="层级" clearable>
+            <el-option label="全局默认" value="GLOBAL_DEFAULT" />
+            <el-option label="模型别名" value="MODEL" />
+            <el-option label="系统" value="SYSTEM" />
+            <el-option label="模块" value="MODULE" />
+            <el-option label="人员" value="USER" />
+          </el-select>
+        </QueryBar>
+      </template>
+    </PageToolbar>
+
+    <div class="tab-card">
       <el-tabs v-model="tab">
         <el-tab-pane label="限流规则" name="rules">
-          <div class="toolbar">
-            <el-select v-model="rulesQuery.layer" placeholder="层级" clearable style="width: 150px" @change="loadRules">
-              <el-option label="全局默认" value="GLOBAL_DEFAULT" />
-              <el-option label="模型别名" value="MODEL" />
-              <el-option label="系统" value="SYSTEM" />
-              <el-option label="模块" value="MODULE" />
-              <el-option label="人员" value="USER" />
-            </el-select>
-            <el-button v-permission="'routing:edit'" type="primary" :icon="Plus" @click="openRuleCreate">新建规则</el-button>
-          </div>
-
-          <el-table v-loading="loading" :data="rules" style="margin-top: 12px">
-            <el-table-column label="层级" width="110">
-              <template #default="{ row }">
-                <el-tag size="small" effect="plain">{{ layerText(row.layer) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="target_key" label="限流对象" min-width="170">
-              <template #default="{ row }">
-                <code class="code">{{ row.target_key }}</code>
-              </template>
-            </el-table-column>
-            <el-table-column label="限额" width="170">
-              <template #default="{ row }">
-                {{ row.threshold }} 次 / {{ windowText(row.window_unit) }}（{{ row.metric }}）
-              </template>
-            </el-table-column>
-            <el-table-column label="动作" width="90">
-              <template #default="{ row }">{{ row.action === 'REJECT' ? '拒绝' : row.action }}</template>
-            </el-table-column>
-            <el-table-column label="启用" width="80">
-              <template #default="{ row }">
-                <el-tag :type="row.is_enabled ? 'success' : 'info'" size="small">{{ row.is_enabled ? '启用' : '停用' }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
-            <el-table-column label="操作" width="120" fixed="right">
-              <template #default="{ row }">
-                <el-button v-permission="'routing:edit'" link type="primary" @click="openRuleEdit(row)">编辑</el-button>
-                <el-popconfirm title="删除该规则？" @confirm="onRemoveRule(row)">
-                  <template #reference>
-                    <el-button v-permission="'routing:edit'" link type="danger">删除</el-button>
-                  </template>
-                </el-popconfirm>
-              </template>
-            </el-table-column>
-          </el-table>
-
-          <el-pagination
-            v-model:current-page="rulesQuery.page"
+          <PageTable
+            v-model:page="rulesQuery.page"
+            :columns="ruleColumns"
+            :rows="rules"
+            :loading="loading"
             :total="rulesTotal"
-            layout="total, prev, pager, next"
-            style="margin-top: 12px; justify-content: flex-end"
-            @current-change="loadRules"
-          />
+            :page-size="rulesQuery.size"
+            @page-change="loadRules"
+          >
+            <template #layer="{ row }">
+              <el-tag size="small" effect="plain">{{ layerText(row.layer) }}</el-tag>
+            </template>
+            <template #target_key="{ row }">
+              <code class="code">{{ row.target_key }}</code>
+            </template>
+            <template #threshold="{ row }">
+              {{ row.threshold }} 次 / {{ windowText(row.window_unit) }}（{{ row.metric }}）
+            </template>
+            <template #action="{ row }">{{ row.action === 'REJECT' ? '拒绝' : row.action }}</template>
+            <template #is_enabled="{ row }">
+              <el-tag :type="row.is_enabled ? 'success' : 'info'" size="small">{{ row.is_enabled ? '启用' : '停用' }}</el-tag>
+            </template>
+            <template #actions="{ row }">
+              <el-button v-permission="'routing:edit'" link type="primary" @click="openRuleEdit(row)">编辑</el-button>
+              <el-popconfirm title="删除该规则？" @confirm="onRemoveRule(row)">
+                <template #reference>
+                  <el-button v-permission="'routing:edit'" link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+          </PageTable>
         </el-tab-pane>
 
         <el-tab-pane label="立即关停" name="kills">
-          <div class="toolbar">
-            <el-button v-permission="'routing:kill'" type="danger" :icon="CircleClose" @click="openKillCreate">新建关停</el-button>
-          </div>
-
-          <el-table v-loading="loading" :data="kills" style="margin-top: 12px">
-            <el-table-column prop="target_key" label="关停对象" min-width="170">
-              <template #default="{ row }">
-                <code class="code">{{ row.target_key }}</code>
-              </template>
-            </el-table-column>
-            <el-table-column prop="reason" label="原因" min-width="150" show-overflow-tooltip />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }">
-                <el-tag :type="row.status === 'ACTIVE' ? 'danger' : 'info'" size="small">
-                  {{ row.status === 'ACTIVE' ? '生效中' : '已解除' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="创建时间" width="170">
-              <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-            </el-table-column>
-            <el-table-column label="操作" width="90" fixed="right">
-              <template #default="{ row }">
-                <el-popconfirm v-if="row.status === 'ACTIVE'" title="解除该关停？" @confirm="onLift(row)">
-                  <template #reference>
-                    <el-button v-permission="'routing:kill'" link type="warning">解除</el-button>
-                  </template>
-                </el-popconfirm>
-              </template>
-            </el-table-column>
-          </el-table>
-
-          <el-pagination
-            v-model:current-page="killsQuery.page"
+          <PageTable
+            v-model:page="killsQuery.page"
+            :columns="killColumns"
+            :rows="kills"
+            :loading="loading"
             :total="killsTotal"
-            layout="total, prev, pager, next"
-            style="margin-top: 12px; justify-content: flex-end"
-            @current-change="loadKills"
-          />
+            :page-size="killsQuery.size"
+            @page-change="loadKills"
+          >
+            <template #target_key="{ row }">
+              <code class="code">{{ row.target_key }}</code>
+            </template>
+            <template #status="{ row }">
+              <el-tag :type="row.status === 'ACTIVE' ? 'danger' : 'info'" size="small">
+                {{ row.status === 'ACTIVE' ? '生效中' : '已解除' }}
+              </el-tag>
+            </template>
+            <template #actions="{ row }">
+              <el-popconfirm v-if="row.status === 'ACTIVE'" title="解除该关停？" @confirm="onLift(row)">
+                <template #reference>
+                  <el-button v-permission="'routing:kill'" link type="warning">解除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+          </PageTable>
         </el-tab-pane>
       </el-tabs>
-    </el-card>
+    </div>
 
     <!-- 规则表单 -->
     <el-dialog v-model="ruleVisible" :title="ruleEditing ? '编辑规则' : '新建限流规则'" width="520px">
@@ -454,12 +509,21 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  gap: 12px;
+.tab-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-md);
+  padding: 6px 16px 16px;
 }
-.toolbar .el-button {
-  margin-left: auto;
+.tab-card :deep(.page-table-wrapper) {
+  border: none;
+  box-shadow: none;
+  padding: 8px 0 0;
+}
+.tab-card :deep(.page-table-wrapper:hover) {
+  box-shadow: none;
+  border-color: transparent;
 }
 .code {
   background: #f5f6fa;

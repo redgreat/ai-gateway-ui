@@ -3,6 +3,8 @@ import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
+import { PageTable, PageToolbar, QueryBar } from '@/components';
+import type { PageTableColumn } from '@/components';
 import { channelsApi } from '@/api';
 import type { Channel, ChannelModel } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -49,17 +51,50 @@ const modelForm = reactive({ upstream_model: '', modality: 'CHAT', stream: true 
 function statusText(status: string) {
   return { PENDING: '待验证', ACTIVE: '已启用', DISABLED: '已停用' }[status] || status;
 }
+const columns: PageTableColumn[] = [
+  { key: 'name', label: '名称', minWidth: 140 },
+  {
+key: 'protocol',
+label: '协议',
+width: 150,
+tooltip: false,
+},
+  { key: 'base_url', label: 'Base URL', minWidth: 220 },
+  {
+key: 'admin_status',
+label: '状态',
+width: 100,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'last_test_ok',
+label: '测连',
+width: 90,
+align: 'center',
+tooltip: false,
+},
+  {
+key: 'created_at',
+label: '创建时间',
+width: 170,
+format: 'time',
+},
+  {
+key: 'actions',
+label: '操作',
+width: 260,
+fixed: 'right',
+tooltip: false,
+},
+];
+
 function statusType(status: string) {
   return status === 'ACTIVE'
 ? 'success'
 : status === 'DISABLED'
 ? 'info'
 : 'warning';
-}
-function formatTime(value: string) {
-  return value
-? new Date(value).toLocaleString('zh-CN', { hour12: false })
-: '-';
 }
 function errMsg(error: unknown) {
   return (error as ApiFail)?.message || '操作失败';
@@ -76,6 +111,18 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function onSearch() {
+  query.page = 1;
+  load();
+}
+
+function onReset() {
+  query.keyword = '';
+  query.admin_status = '';
+  query.page = 1;
+  load();
 }
 
 function openCreate() {
@@ -195,74 +242,64 @@ onMounted(load);
 
 <template>
   <div>
-    <el-card>
-      <div class="toolbar">
-        <el-input v-model="query.keyword" placeholder="渠道名称" clearable style="width: 220px" @change="load" />
-        <el-select v-model="query.admin_status" placeholder="状态" clearable style="width: 140px" @change="load">
-          <el-option label="待验证" value="PENDING" />
-          <el-option label="已启用" value="ACTIVE" />
-          <el-option label="已停用" value="DISABLED" />
-        </el-select>
+    <PageToolbar title="渠道" subtitle="上游渠道接入与测连">
+      <template #right>
         <el-button v-permission="'channel:edit'" type="primary" :icon="Plus" @click="openCreate">新建渠道</el-button>
-      </div>
+      </template>
+      <template #filters>
+        <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
+          <el-input v-model="query.keyword" placeholder="渠道名称" clearable @keyup.enter="onSearch" />
+          <el-select v-model="query.admin_status" placeholder="状态" clearable>
+            <el-option label="待验证" value="PENDING" />
+            <el-option label="已启用" value="ACTIVE" />
+            <el-option label="已停用" value="DISABLED" />
+          </el-select>
+        </QueryBar>
+      </template>
+    </PageToolbar>
 
-      <el-table v-loading="loading" :data="rows" style="margin-top: 12px">
-        <el-table-column prop="name" label="名称" min-width="140" />
-        <el-table-column prop="protocol" label="协议" width="150">
-          <template #default="{ row }">
-            <el-tag size="small" effect="plain">{{ row.protocol }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="base_url" label="Base URL" min-width="220" show-overflow-tooltip />
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="statusType(row.admin_status)" size="small">{{ statusText(row.admin_status) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="测连" width="90">
-          <template #default="{ row }">
-            <el-tag v-if="row.last_test_ok" type="success" size="small" effect="plain">通过</el-tag>
-            <span v-else class="dim">未通过</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" width="170">
-          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-permission="'channel:edit'" link type="primary" :loading="testingId === row.id" @click="onTest(row)">测连</el-button>
-            <el-button
-              v-if="row.admin_status !== 'ACTIVE'"
-              v-permission="'channel:edit'"
-              link
-              type="success"
-              @click="onActivate(row)"
-            >
-启用
-</el-button>
-            <el-button
-              v-if="row.admin_status === 'ACTIVE'"
-              v-permission="'channel:edit'"
-              link
-              type="danger"
-              @click="onDisable(row)"
-            >
-停用
-</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.size"
-        :total="total"
-        layout="total, prev, pager, next"
-        style="margin-top: 12px; justify-content: flex-end"
-        @current-change="load"
-      />
-    </el-card>
+    <PageTable
+      v-model:page="query.page"
+      :columns="columns"
+      :rows="rows"
+      :loading="loading"
+      :total="total"
+      :page-size="query.size"
+      @page-change="load"
+    >
+      <template #protocol="{ row }">
+        <el-tag size="small" effect="plain">{{ row.protocol }}</el-tag>
+      </template>
+      <template #admin_status="{ row }">
+        <el-tag :type="statusType(row.admin_status)" size="small">{{ statusText(row.admin_status) }}</el-tag>
+      </template>
+      <template #last_test_ok="{ row }">
+        <el-tag v-if="row.last_test_ok" type="success" size="small" effect="plain">通过</el-tag>
+        <span v-else class="dim">未通过</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+        <el-button v-permission="'channel:edit'" link type="primary" :loading="testingId === row.id" @click="onTest(row)">测连</el-button>
+        <el-button
+          v-if="row.admin_status !== 'ACTIVE'"
+          v-permission="'channel:edit'"
+          link
+          type="success"
+          @click="onActivate(row)"
+        >
+          启用
+        </el-button>
+        <el-button
+          v-if="row.admin_status === 'ACTIVE'"
+          v-permission="'channel:edit'"
+          link
+          type="danger"
+          @click="onDisable(row)"
+        >
+          停用
+        </el-button>
+      </template>
+    </PageTable>
 
     <!-- 新建渠道 -->
     <el-dialog v-model="createVisible" title="新建渠道" width="560px">
@@ -362,14 +399,6 @@ onMounted(load);
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.toolbar .el-button {
-  margin-left: auto;
-}
 .dim {
   color: #c0c4cc;
   font-size: 12px;

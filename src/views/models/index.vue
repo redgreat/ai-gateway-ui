@@ -3,6 +3,8 @@ import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
+import { PageTable, PageToolbar, QueryBar } from '@/components';
+import type { PageTableColumn } from '@/components';
 import { modelsApi } from '@/api';
 import type { ModelAlias } from '@/api';
 import type { ApiFail } from '@/utils/request';
@@ -32,11 +34,37 @@ function statusType(status: string) {
 ? 'info'
 : 'warning';
 }
-function formatTime(value: string) {
-  return value
-? new Date(value).toLocaleString('zh-CN', { hour12: false })
-: '-';
-}
+const columns: PageTableColumn[] = [
+  {
+key: 'alias',
+label: '别名',
+minWidth: 150,
+tooltip: false,
+},
+  { key: 'modality', label: '类型', width: 110 },
+  {
+key: 'status',
+label: '状态',
+width: 100,
+align: 'center',
+tooltip: false,
+},
+  { key: 'description', label: '说明', minWidth: 180 },
+  {
+key: 'created_at',
+label: '创建时间',
+width: 170,
+format: 'time',
+},
+  {
+key: 'actions',
+label: '操作',
+width: 200,
+fixed: 'right',
+tooltip: false,
+},
+];
+
 function errMsg(error: unknown) {
   return (error as ApiFail)?.message || '操作失败';
 }
@@ -52,6 +80,18 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function onSearch() {
+  query.page = 1;
+  load();
+}
+
+function onReset() {
+  query.keyword = '';
+  query.status = '';
+  query.page = 1;
+  load();
 }
 
 function openCreate() {
@@ -102,67 +142,59 @@ onMounted(load);
 
 <template>
   <div>
-    <el-card>
-      <div class="toolbar">
-        <el-input v-model="query.keyword" placeholder="别名" clearable style="width: 220px" @change="load" />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 140px" @change="load">
-          <el-option label="草稿" value="DRAFT" />
-          <el-option label="已发布" value="PUBLISHED" />
-          <el-option label="已停用" value="DISABLED" />
-        </el-select>
+    <PageToolbar title="模型别名" subtitle="业务调用入口：别名 + 候选线路 + 发布">
+      <template #right>
         <el-button v-permission="'model:edit'" type="primary" :icon="Plus" @click="openCreate">新建别名</el-button>
-      </div>
+      </template>
+      <template #filters>
+        <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
+          <el-input v-model="query.keyword" placeholder="别名" clearable @keyup.enter="onSearch" />
+          <el-select v-model="query.status" placeholder="状态" clearable>
+            <el-option label="草稿" value="DRAFT" />
+            <el-option label="已发布" value="PUBLISHED" />
+            <el-option label="已停用" value="DISABLED" />
+          </el-select>
+        </QueryBar>
+      </template>
+    </PageToolbar>
 
-      <el-table v-loading="loading" :data="rows" style="margin-top: 12px">
-        <el-table-column prop="alias" label="别名" min-width="150">
-          <template #default="{ row }">
-            <el-link type="primary" @click="router.push(`/models/${row.id}`)">{{ row.alias }}</el-link>
-          </template>
-        </el-table-column>
-        <el-table-column prop="modality" label="类型" width="110" />
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="statusType(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="description" label="说明" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="created_at" label="创建时间" width="170">
-          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="router.push(`/models/${row.id}`)">详情</el-button>
-            <el-button
-              v-if="row.status === 'DRAFT'"
-              v-permission="'model:publish'"
-              link
-              type="success"
-              @click="onPublish(row)"
-            >
-发布
-</el-button>
-            <el-button
-              v-if="row.status === 'PUBLISHED'"
-              v-permission="'model:publish'"
-              link
-              type="danger"
-              @click="onDisable(row)"
-            >
-停用
-</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.size"
-        :total="total"
-        layout="total, prev, pager, next"
-        style="margin-top: 12px; justify-content: flex-end"
-        @current-change="load"
-      />
-    </el-card>
+    <PageTable
+      v-model:page="query.page"
+      :columns="columns"
+      :rows="rows"
+      :loading="loading"
+      :total="total"
+      :page-size="query.size"
+      @page-change="load"
+    >
+      <template #alias="{ row }">
+        <el-link type="primary" @click="router.push(`/models/${row.id}`)">{{ row.alias }}</el-link>
+      </template>
+      <template #status="{ row }">
+        <el-tag :type="statusType(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
+      </template>
+      <template #actions="{ row }">
+        <el-button link type="primary" @click="router.push(`/models/${row.id}`)">详情</el-button>
+        <el-button
+          v-if="row.status === 'DRAFT'"
+          v-permission="'model:publish'"
+          link
+          type="success"
+          @click="onPublish(row)"
+        >
+          发布
+        </el-button>
+        <el-button
+          v-if="row.status === 'PUBLISHED'"
+          v-permission="'model:publish'"
+          link
+          type="danger"
+          @click="onDisable(row)"
+        >
+          停用
+        </el-button>
+      </template>
+    </PageTable>
 
     <el-dialog v-model="createVisible" title="新建模型别名" width="460px">
       <el-form :model="createForm" label-width="90px">
@@ -188,14 +220,3 @@ onMounted(load);
     </el-dialog>
   </div>
 </template>
-
-<style scoped>
-.toolbar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.toolbar .el-button {
-  margin-left: auto;
-}
-</style>
