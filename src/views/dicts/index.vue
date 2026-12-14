@@ -5,6 +5,7 @@ import { Plus } from '@element-plus/icons-vue';
 import { PageTable, PageToolbar, QueryBar } from '@/components';
 import type { PageTableColumn } from '@/components';
 import { dictApi } from '@/api';
+import { invalidateDicts } from '@/composables/useDict';
 import type { DictItem, DictType } from '@/api';
 import type { ApiFail } from '@/utils/request';
 
@@ -188,6 +189,7 @@ async function onSubmitType() {
       });
     }
     ElMessage.success('已保存');
+    invalidateDicts();
     typeVisible.value = false;
     load();
   } catch (error) {
@@ -269,6 +271,7 @@ async function onSubmitItem() {
       });
     }
     ElMessage.success('已保存');
+    invalidateDicts();
     itemVisible.value = false;
     loadItems();
     load();
@@ -283,6 +286,7 @@ async function onRemoveItem(row: DictItem) {
   try {
     await dictApi.removeItem(row.id);
     ElMessage.success('已删除');
+    invalidateDicts();
     loadItems();
     load();
   } catch (error) {

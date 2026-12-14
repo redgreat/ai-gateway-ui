@@ -13,6 +13,8 @@ import type {
   RoutingRule,
   SettingItem,
   StaffItem,
+  StatsOverview,
+  StatsTrend,
   SystemInfo,
 } from './types';
 
@@ -114,4 +116,15 @@ export const settingsApi = {
   list: () => request.get<{ total: number; items: SettingItem[] }>('/api/v1/admin/settings'),
   create: (body: Record<string, unknown>) => request.post<SettingItem>('/api/v1/admin/settings', body),
   update: (key: string, value: string) => request.put<SettingItem>(`/api/v1/admin/settings/${key}`, { value }),
+};
+
+// ---- 概览统计 ----
+export const statsApi = {
+  overview: (hours = 24) => request.get<StatsOverview>('/api/v1/admin/stats/overview', {
+params: { hours },
+}),
+  trend: (hours = 1, bucketSecs = 300) =>
+    request.get<StatsTrend>('/api/v1/admin/stats/trend', {
+params: { hours, bucket_secs: bucketSecs },
+}),
 };

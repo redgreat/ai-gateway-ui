@@ -6,10 +6,12 @@ import { Plus } from '@element-plus/icons-vue';
 import { PageTable, PageToolbar, QueryBar } from '@/components';
 import type { PageTableColumn } from '@/components';
 import { modelsApi } from '@/api';
+import { useDict } from '@/composables/useDict';
 import type { ModelAlias } from '@/api';
 import type { ApiFail } from '@/utils/request';
 
 const router = useRouter();
+const statusOptions = useDict('alias_status');
 const loading = ref(false);
 const submitting = ref(false);
 const rows = ref<ModelAlias[]>([]);
@@ -150,9 +152,7 @@ onMounted(load);
         <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
           <el-input v-model="query.keyword" placeholder="别名" clearable @keyup.enter="onSearch" />
           <el-select v-model="query.status" placeholder="状态" clearable>
-            <el-option label="草稿" value="DRAFT" />
-            <el-option label="已发布" value="PUBLISHED" />
-            <el-option label="已停用" value="DISABLED" />
+            <el-option v-for="opt in statusOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </QueryBar>
       </template>

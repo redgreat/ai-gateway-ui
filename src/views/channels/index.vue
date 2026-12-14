@@ -6,8 +6,13 @@ import { Plus } from '@element-plus/icons-vue';
 import { PageTable, PageToolbar, QueryBar } from '@/components';
 import type { PageTableColumn } from '@/components';
 import { channelsApi } from '@/api';
+import { useDict } from '@/composables/useDict';
 import type { Channel, ChannelModel } from '@/api';
 import type { ApiFail } from '@/utils/request';
+
+const protocolOptions = useDict('channel_protocol');
+const channelStatusOptions = useDict('channel_status');
+const modalityOptions = useDict('modality');
 
 const loading = ref(false);
 const submitting = ref(false);
@@ -250,9 +255,7 @@ onMounted(load);
         <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
           <el-input v-model="query.keyword" placeholder="渠道名称" clearable @keyup.enter="onSearch" />
           <el-select v-model="query.admin_status" placeholder="状态" clearable>
-            <el-option label="待验证" value="PENDING" />
-            <el-option label="已启用" value="ACTIVE" />
-            <el-option label="已停用" value="DISABLED" />
+            <el-option v-for="opt in channelStatusOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </QueryBar>
       </template>
@@ -309,9 +312,7 @@ onMounted(load);
         </el-form-item>
         <el-form-item label="协议" prop="protocol">
           <el-select v-model="createForm.protocol" style="width: 100%">
-            <el-option label="OpenAI 兼容" value="OPENAI_COMPATIBLE" />
-            <el-option label="Anthropic" value="ANTHROPIC" />
-            <el-option label="Gemini" value="GEMINI" />
+            <el-option v-for="opt in protocolOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </el-form-item>
         <el-form-item label="Base URL" prop="base_url">
@@ -380,10 +381,7 @@ onMounted(load);
         </el-form-item>
         <el-form-item label="类型">
           <el-select v-model="modelForm.modality" style="width: 100%">
-            <el-option label="对话 CHAT" value="CHAT" />
-            <el-option label="向量 EMBEDDING" value="EMBEDDING" />
-            <el-option label="语音 ASR" value="ASR" />
-            <el-option label="图像 IMAGE" value="IMAGE" />
+            <el-option v-for="opt in modalityOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </el-form-item>
         <el-form-item label="支持流式">

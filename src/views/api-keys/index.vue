@@ -5,9 +5,12 @@ import { Plus } from '@element-plus/icons-vue';
 import { PageTable, PageToolbar, QueryBar } from '@/components';
 import type { PageTableColumn } from '@/components';
 import { keysApi, systemsApi } from '@/api';
+import { useDict } from '@/composables/useDict';
 import type { ApiKeyItem, SystemInfo } from '@/api';
 import type { ApiFail } from '@/utils/request';
 
+const keyTypeOptions = useDict('key_type');
+const ownerTypeOptions = useDict('owner_type');
 const loading = ref(false);
 const submitting = ref(false);
 const rows = ref<ApiKeyItem[]>([]);
@@ -190,8 +193,7 @@ onMounted(load);
         <QueryBar :loading="loading" @search="onSearch" @reset="onReset">
           <el-input v-model="query.keyword" placeholder="Key 名称" clearable @keyup.enter="onSearch" />
           <el-select v-model="query.key_type" placeholder="类型" clearable>
-            <el-option label="模型 Key" value="MODEL" />
-            <el-option label="内部服务 Key" value="INTERNAL_SERVICE" />
+            <el-option v-for="opt in keyTypeOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </QueryBar>
       </template>
@@ -237,14 +239,12 @@ onMounted(load);
         </el-form-item>
         <el-form-item label="类型">
           <el-select v-model="form.key_type" style="width: 100%">
-            <el-option label="模型 Key（调模型）" value="MODEL" />
-            <el-option label="内部服务 Key" value="INTERNAL_SERVICE" />
+            <el-option v-for="opt in keyTypeOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </el-form-item>
         <el-form-item label="归属">
           <el-select v-model="form.owner_type" style="width: 100%">
-            <el-option label="系统" value="SYSTEM" />
-            <el-option label="个人" value="PERSONAL" />
+            <el-option v-for="opt in ownerTypeOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="form.owner_type === 'SYSTEM'" label="绑定系统">

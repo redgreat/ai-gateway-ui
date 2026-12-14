@@ -203,3 +203,30 @@ export interface SettingItem {
   created_at: string;
   updated_at: string;
 }
+
+// ---- 概览统计 ----
+export interface StatsOverview {
+  hours: number
+  total: number
+  success: number
+  failed: number
+  rejected: number
+  success_rate: number | null
+  total_tokens: number
+  avg_latency_ms: number | null
+}
+
+export interface TrendBucket {
+  bucket: string
+  total: number
+  success: number
+  failed: number
+  rejected: number
+  total_tokens: number
+}
+
+export interface StatsTrend {
+  hours: number
+  bucket_secs: number
+  items: TrendBucket[]
+}

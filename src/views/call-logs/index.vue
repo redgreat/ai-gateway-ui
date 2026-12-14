@@ -4,9 +4,11 @@ import { ElMessage } from 'element-plus';
 import { PageTable, PageToolbar, QueryBar } from '@/components';
 import type { PageTableColumn } from '@/components';
 import { logsApi } from '@/api';
+import { useDict } from '@/composables/useDict';
 import type { CallLog } from '@/api';
 import type { ApiFail } from '@/utils/request';
 
+const statusOptions = useDict('call_status');
 const loading = ref(false);
 const rows = ref<CallLog[]>([]);
 const total = ref(0);
@@ -131,10 +133,8 @@ onMounted(load);
           <el-input v-model="query.module" placeholder="模块" clearable style="width: 130px" @keyup.enter="onSearch" />
           <el-input v-model="query.user_login" placeholder="使用人" clearable style="width: 120px" @keyup.enter="onSearch" />
           <el-input v-model="query.alias" placeholder="模型别名" clearable style="width: 140px" @keyup.enter="onSearch" />
-          <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-            <el-option label="成功" value="SUCCESS" />
-            <el-option label="失败" value="FAILED" />
-            <el-option label="被拒绝" value="REJECTED" />
+          <el-select v-model="query.status" placeholder="状态" clearable style="width: 140px">
+            <el-option v-for="opt in statusOptions" :key="opt.item_value" :label="opt.item_label" :value="opt.item_value" />
           </el-select>
         </QueryBar>
       </template>
