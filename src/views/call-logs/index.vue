@@ -1,3 +1,57 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { Refresh } from '@element-plus/icons-vue';
+import { logsApi } from '@/api';
+import type { CallLog } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const loading = ref(false);
+const rows = ref<CallLog[]>([]);
+const total = ref(0);
+const query = reactive({
+page: 1,
+size: 20,
+system_code: '',
+module: '',
+user_login: '',
+alias: '',
+status: '',
+});
+
+const detailVisible = ref(false);
+const detail = ref<CallLog | null>(null);
+
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+function errMsg(error: unknown) {
+  return (error as ApiFail)?.message || '操作失败';
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await logsApi.list(query);
+    rows.value = data.items;
+    total.value = data.total;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openDetail(row: CallLog) {
+  detail.value = row;
+  detailVisible.value = true;
+}
+
+onMounted(load);
+</script>
+
 <template>
   <div>
     <el-card>
@@ -91,49 +145,6 @@
     </el-drawer>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Refresh } from '@element-plus/icons-vue'
-import { logsApi, type CallLog } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const loading = ref(false)
-const rows = ref<CallLog[]>([])
-const total = ref(0)
-const query = reactive({ page: 1, size: 20, system_code: '', module: '', user_login: '', alias: '', status: '' })
-
-const detailVisible = ref(false)
-const detail = ref<CallLog | null>(null)
-
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-function errMsg(error: unknown) {
-  return (error as ApiFail)?.message || '操作失败'
-}
-
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await logsApi.list(query)
-    rows.value = data.items
-    total.value = data.total
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-function openDetail(row: CallLog) {
-  detail.value = row
-  detailVisible.value = true
-}
-
-onMounted(load)
-</script>
 
 <style scoped>
 .filters {

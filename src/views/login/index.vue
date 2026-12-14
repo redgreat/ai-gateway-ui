@@ -1,3 +1,45 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import type { FormInstance, FormRules } from 'element-plus';
+import { Lock, User } from '@element-plus/icons-vue';
+import { useAuthStore } from '@/stores/auth';
+import type { ApiFail } from '@/utils/request';
+
+const router = useRouter();
+const route = useRoute();
+const auth = useAuthStore();
+
+const formRef = ref<FormInstance>();
+const loading = ref(false);
+const form = reactive({ username: '', password: '' });
+
+const rules: FormRules = {
+  username: [
+{ required: true, message: '请输入账号', trigger: 'blur' },
+],
+  password: [
+{ required: true, message: '请输入密码', trigger: 'blur' },
+],
+};
+
+async function onSubmit() {
+  await formRef.value?.validate();
+  loading.value = true;
+  try {
+    await auth.login(form.username, form.password);
+    ElMessage.success(`欢迎，${auth.staff?.name || form.username}`);
+    router.push((route.query.redirect as string) || '/');
+  } catch (error) {
+    const fail = error as ApiFail;
+    ElMessage.error(fail.message || '登录失败');
+  } finally {
+    loading.value = false;
+  }
+}
+</script>
+
 <template>
   <div class="login-page">
     <el-card class="login-card">
@@ -26,43 +68,6 @@
     </el-card>
   </div>
 </template>
-
-<script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { Lock, User } from '@element-plus/icons-vue'
-import { useAuthStore } from '@/stores/auth'
-import type { ApiFail } from '@/utils/request'
-
-const router = useRouter()
-const route = useRoute()
-const auth = useAuthStore()
-
-const formRef = ref<FormInstance>()
-const loading = ref(false)
-const form = reactive({ username: '', password: '' })
-
-const rules: FormRules = {
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
-}
-
-async function onSubmit() {
-  await formRef.value?.validate()
-  loading.value = true
-  try {
-    await auth.login(form.username, form.password)
-    ElMessage.success(`欢迎，${auth.staff?.name || form.username}`)
-    router.push((route.query.redirect as string) || '/')
-  } catch (error) {
-    const fail = error as ApiFail
-    ElMessage.error(fail.message || '登录失败')
-  } finally {
-    loading.value = false
-  }
-}
-</script>
 
 <style scoped>
 .login-page {

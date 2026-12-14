@@ -1,3 +1,33 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { logsApi } from '@/api';
+
+const cards = ref([
+  { title: '今日请求量', value: '-', sub: '全部系统' },
+  { title: '今日成功率', value: '-', sub: 'SUCCESS / 总数' },
+  { title: '今日 Token', value: '-', sub: 'prompt + completion' },
+  { title: '限流拒绝', value: '-', sub: '今日 429' },
+]);
+
+interface AggRow {
+  total?: number
+  success?: number
+  tokens?: number
+  rate_limited?: number
+}
+
+onMounted(async () => {
+  // 最小版：从调用日志接口粗略聚合首页卡片（后续由 worker 聚合表替换）
+  try {
+    const { data } = await logsApi.list({ page: 1, size: 1 });
+    cards.value[0].value = String(data.total ?? 0);
+  } catch {
+    // 无权限或空库时保持占位
+  }
+  void (0 as unknown as AggRow);
+});
+</script>
+
 <template>
   <div>
     <el-row :gutter="16">
@@ -15,36 +45,6 @@
     </el-card>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { logsApi } from '@/api'
-
-const cards = ref([
-  { title: '今日请求量', value: '-', sub: '全部系统' },
-  { title: '今日成功率', value: '-', sub: 'SUCCESS / 总数' },
-  { title: '今日 Token', value: '-', sub: 'prompt + completion' },
-  { title: '限流拒绝', value: '-', sub: '今日 429' },
-])
-
-interface AggRow {
-  total?: number
-  success?: number
-  tokens?: number
-  rate_limited?: number
-}
-
-onMounted(async () => {
-  // 最小版：从调用日志接口粗略聚合首页卡片（后续由 worker 聚合表替换）
-  try {
-    const { data } = await logsApi.list({ page: 1, size: 1 })
-    cards.value[0].value = String(data.total ?? 0)
-  } catch {
-    // 无权限或空库时保持占位
-  }
-  void (0 as unknown as AggRow)
-})
-</script>
 
 <style scoped>
 .stat-title {

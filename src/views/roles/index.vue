@@ -1,3 +1,42 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import type { MenuNode } from '@/stores/auth';
+
+const auth = useAuthStore();
+
+interface TreeNode {
+  id: string
+  label: string
+  widget?: string
+  children?: TreeNode[]
+}
+
+function toTree(node: unknown, path: string): TreeNode[] {
+  if (!Array.isArray(node)) return [];
+  return node.map((item, index) => {
+    const menu = item as MenuNode;
+    const id = `${path}-${index}`;
+    const label = String(menu.name || menu.title || menu.code || `菜单${index + 1}`);
+    const widget = typeof menu.widget === 'string'
+? menu.widget
+: undefined;
+    const children = Array.isArray(menu.children)
+? toTree(menu.children, id)
+: undefined;
+    return { id, label, widget, children };
+  });
+}
+
+const menuTree = computed<TreeNode[]>(() => {
+  const menus = auth.menus as { data?: unknown; menus?: unknown } | null;
+  const list = Array.isArray(menus)
+? menus
+: menus?.data || menus?.menus || [];
+  return toTree(list, 'root');
+});
+</script>
+
 <template>
   <div>
     <el-card>
@@ -22,38 +61,6 @@
     </el-card>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-import { useAuthStore, type MenuNode } from '@/stores/auth'
-
-const auth = useAuthStore()
-
-interface TreeNode {
-  id: string
-  label: string
-  widget?: string
-  children?: TreeNode[]
-}
-
-function toTree(node: unknown, path: string): TreeNode[] {
-  if (!Array.isArray(node)) return []
-  return node.map((item, index) => {
-    const menu = item as MenuNode
-    const id = `${path}-${index}`
-    const label = String(menu.name || menu.title || menu.code || `菜单${index + 1}`)
-    const widget = typeof menu.widget === 'string' ? menu.widget : undefined
-    const children = Array.isArray(menu.children) ? toTree(menu.children, id) : undefined
-    return { id, label, widget, children }
-  })
-}
-
-const menuTree = computed<TreeNode[]>(() => {
-  const menus = auth.menus as { data?: unknown; menus?: unknown } | null
-  const list = Array.isArray(menus) ? menus : menus?.data || menus?.menus || []
-  return toTree(list, 'root')
-})
-</script>
 
 <style scoped>
 .tree-node {

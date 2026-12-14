@@ -9,7 +9,9 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b --noEmit",
-    "gen:schema": "openapi-typescript http://127.0.0.1:8080/api/openapi.json -o src/api/schema.d.ts"
+    "gen:schema": "openapi-typescript http://127.0.0.1:8080/api/openapi.json -o src/api/schema.d.ts",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
@@ -20,16 +22,13 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@antfu/eslint-config": "^10.0.0",
     "@vitejs/plugin-vue": "^5.2.1",
+    "eslint": "^10.17.0",
+    "jiti": "^2.7.0",
     "openapi-typescript": "^7.13.0",
     "typescript": "~5.7.2",
     "vite": "^6.0.6",
     "vue-tsc": "^2.2.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "vue-demi"
-    ]
   }
 }

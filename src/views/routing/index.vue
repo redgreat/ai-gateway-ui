@@ -1,3 +1,257 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { CircleClose, Plus } from '@element-plus/icons-vue';
+import { routingApi } from '@/api';
+import type { RoutingKill, RoutingRule } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const tab = ref('rules');
+const loading = ref(false);
+const submitting = ref(false);
+
+const rules = ref<RoutingRule[]>([]);
+const rulesTotal = ref(0);
+const rulesQuery = reactive({ page: 1, size: 20, layer: '' });
+
+const kills = ref<RoutingKill[]>([]);
+const killsTotal = ref(0);
+const killsQuery = reactive({ page: 1, size: 20 });
+
+const ruleVisible = ref(false);
+const ruleEditing = ref(false);
+const ruleEditingId = ref('');
+const ruleEditingVersion = ref(0);
+const ruleEditingTargetKey = ref('');
+const ruleForm = reactive({
+layer: 'SYSTEM',
+metric: 'RPM',
+window_unit: 'MINUTE',
+threshold: 60,
+remark: '',
+});
+const targetFields = reactive({
+alias: '',
+system_code: '',
+module: '',
+user: '',
+});
+
+const killVisible = ref(false);
+const killForm = reactive({ layer: 'SYSTEM', reason: '' });
+const killTarget = reactive({
+alias: '',
+system_code: '',
+module: '',
+user: '',
+key_prefix: '',
+});
+
+function layerText(layer: string) {
+  return {
+    GLOBAL_DEFAULT: '全局默认',
+    MODEL: '模型别名',
+    API: 'API',
+    SYSTEM: '系统',
+    MODULE: '模块',
+    USER: '人员',
+    API_KEY: 'API Key',
+  }[layer] || layer;
+}
+
+function resetTarget() {
+  Object.assign(targetFields, {
+alias: '',
+system_code: '',
+module: '',
+user: '',
+});
+}
+
+function windowText(unit: string) {
+  return { MINUTE: '分钟', HOUR: '小时', DAY: '天' }[unit] || unit;
+}
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+function errMsg(error: unknown) {
+  return (error as ApiFail)?.message || '操作失败';
+}
+
+function buildTarget(fields: Record<string, string>, keys: string[]) {
+  const target: Record<string, string> = {};
+  for (const key of keys) {
+    const value = fields[key]?.trim();
+    if (value) target[key] = value;
+  }
+  return target;
+}
+
+async function loadRules() {
+  loading.value = true;
+  try {
+    const { data } = await routingApi.listRules(rulesQuery);
+    rules.value = data.items;
+    rulesTotal.value = data.total;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadKills() {
+  loading.value = true;
+  try {
+    const { data } = await routingApi.listKills(killsQuery);
+    kills.value = data.items;
+    killsTotal.value = data.total;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+const TARGET_KEYS: Record<string, string[]> = {
+  GLOBAL_DEFAULT: [],
+  MODEL: ['alias'],
+  SYSTEM: ['system_code'],
+  MODULE: ['system_code', 'module'],
+  USER: ['system_code', 'user'],
+  API_KEY: ['key_prefix'],
+};
+
+function openRuleCreate() {
+  ruleEditing.value = false;
+  Object.assign(ruleForm, {
+layer: 'SYSTEM',
+metric: 'RPM',
+window_unit: 'MINUTE',
+threshold: 60,
+remark: '',
+});
+  resetTarget();
+  ruleVisible.value = true;
+}
+
+function openRuleEdit(row: RoutingRule) {
+  ruleEditing.value = true;
+  ruleEditingId.value = row.id;
+  ruleEditingVersion.value = row.version;
+  ruleEditingTargetKey.value = row.target_key;
+  Object.assign(ruleForm, {
+    layer: row.layer,
+    metric: row.metric,
+    window_unit: row.window_unit,
+    threshold: row.threshold,
+    remark: row.remark || '',
+  });
+  ruleVisible.value = true;
+}
+
+async function onSubmitRule() {
+  submitting.value = true;
+  try {
+    if (ruleEditing.value) {
+      await routingApi.updateRule(ruleEditingId.value, {
+        version: ruleEditingVersion.value,
+        threshold: ruleForm.threshold,
+        action: 'REJECT',
+        remark: ruleForm.remark || undefined,
+      });
+    } else {
+      const keys = TARGET_KEYS[ruleForm.layer] ?? [];
+      const target = buildTarget(targetFields, keys);
+      if (keys.some((key) => !target[key])) {
+        ElMessage.warning('请填全对象字段');
+        submitting.value = false;
+        return;
+      }
+      await routingApi.createRule({
+        layer: ruleForm.layer,
+        target,
+        metric: ruleForm.metric,
+        window_unit: ruleForm.window_unit,
+        threshold: ruleForm.threshold,
+        action: 'REJECT',
+        remark: ruleForm.remark || undefined,
+      });
+    }
+    ElMessage.success('已保存');
+    ruleVisible.value = false;
+    loadRules();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function onRemoveRule(row: RoutingRule) {
+  try {
+    await routingApi.removeRule(row.id);
+    ElMessage.success('已删除');
+    loadRules();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+function openKillCreate() {
+  Object.assign(killForm, { layer: 'SYSTEM', reason: '' });
+  Object.assign(killTarget, {
+alias: '',
+system_code: '',
+module: '',
+user: '',
+key_prefix: '',
+});
+  killVisible.value = true;
+}
+
+async function onSubmitKill() {
+  if (!killForm.reason.trim()) {
+    ElMessage.warning('原因必填');
+    return;
+  }
+  const keys = TARGET_KEYS[killForm.layer] ?? [];
+  const target = buildTarget(killTarget, keys);
+  if (keys.some((key) => !target[key])) {
+    ElMessage.warning('请填全关停对象字段');
+    return;
+  }
+  submitting.value = true;
+  try {
+    await routingApi.createKill({ layer: killForm.layer, target, reason: killForm.reason });
+    ElMessage.success('关停已生效');
+    killVisible.value = false;
+    loadKills();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function onLift(row: RoutingKill) {
+  try {
+    await routingApi.liftKill(row.id);
+    ElMessage.success('已解除');
+    loadKills();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+onMounted(() => {
+  loadRules();
+  loadKills();
+});
+</script>
+
 <template>
   <div>
     <el-card>
@@ -198,223 +452,6 @@
     </el-dialog>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { CircleClose, Plus } from '@element-plus/icons-vue'
-import { routingApi, type RoutingKill, type RoutingRule } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const tab = ref('rules')
-const loading = ref(false)
-const submitting = ref(false)
-
-const rules = ref<RoutingRule[]>([])
-const rulesTotal = ref(0)
-const rulesQuery = reactive({ page: 1, size: 20, layer: '' })
-
-const kills = ref<RoutingKill[]>([])
-const killsTotal = ref(0)
-const killsQuery = reactive({ page: 1, size: 20 })
-
-const ruleVisible = ref(false)
-const ruleEditing = ref(false)
-const ruleEditingId = ref('')
-const ruleEditingVersion = ref(0)
-const ruleEditingTargetKey = ref('')
-const ruleForm = reactive({ layer: 'SYSTEM', metric: 'RPM', window_unit: 'MINUTE', threshold: 60, remark: '' })
-const targetFields = reactive({ alias: '', system_code: '', module: '', user: '' })
-
-const killVisible = ref(false)
-const killForm = reactive({ layer: 'SYSTEM', reason: '' })
-const killTarget = reactive({ alias: '', system_code: '', module: '', user: '', key_prefix: '' })
-
-function layerText(layer: string) {
-  return {
-    GLOBAL_DEFAULT: '全局默认',
-    MODEL: '模型别名',
-    API: 'API',
-    SYSTEM: '系统',
-    MODULE: '模块',
-    USER: '人员',
-    API_KEY: 'API Key',
-  }[layer] || layer
-}
-
-function resetTarget() {
-  Object.assign(targetFields, { alias: '', system_code: '', module: '', user: '' })
-}
-
-function windowText(unit: string) {
-  return { MINUTE: '分钟', HOUR: '小时', DAY: '天' }[unit] || unit
-}
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-function errMsg(error: unknown) {
-  return (error as ApiFail)?.message || '操作失败'
-}
-
-function buildTarget(fields: Record<string, string>, keys: string[]) {
-  const target: Record<string, string> = {}
-  for (const key of keys) {
-    const value = fields[key]?.trim()
-    if (value) target[key] = value
-  }
-  return target
-}
-
-async function loadRules() {
-  loading.value = true
-  try {
-    const { data } = await routingApi.listRules(rulesQuery)
-    rules.value = data.items
-    rulesTotal.value = data.total
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-async function loadKills() {
-  loading.value = true
-  try {
-    const { data } = await routingApi.listKills(killsQuery)
-    kills.value = data.items
-    killsTotal.value = data.total
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-const TARGET_KEYS: Record<string, string[]> = {
-  GLOBAL_DEFAULT: [],
-  MODEL: ['alias'],
-  SYSTEM: ['system_code'],
-  MODULE: ['system_code', 'module'],
-  USER: ['system_code', 'user'],
-  API_KEY: ['key_prefix'],
-}
-
-function openRuleCreate() {
-  ruleEditing.value = false
-  Object.assign(ruleForm, { layer: 'SYSTEM', metric: 'RPM', window_unit: 'MINUTE', threshold: 60, remark: '' })
-  resetTarget()
-  ruleVisible.value = true
-}
-
-function openRuleEdit(row: RoutingRule) {
-  ruleEditing.value = true
-  ruleEditingId.value = row.id
-  ruleEditingVersion.value = row.version
-  ruleEditingTargetKey.value = row.target_key
-  Object.assign(ruleForm, {
-    layer: row.layer,
-    metric: row.metric,
-    window_unit: row.window_unit,
-    threshold: row.threshold,
-    remark: row.remark || '',
-  })
-  ruleVisible.value = true
-}
-
-async function onSubmitRule() {
-  submitting.value = true
-  try {
-    if (ruleEditing.value) {
-      await routingApi.updateRule(ruleEditingId.value, {
-        version: ruleEditingVersion.value,
-        threshold: ruleForm.threshold,
-        action: 'REJECT',
-        remark: ruleForm.remark || undefined,
-      })
-    } else {
-      const keys = TARGET_KEYS[ruleForm.layer] ?? []
-      const target = buildTarget(targetFields, keys)
-      if (keys.some((key) => !target[key])) {
-        ElMessage.warning('请填全对象字段')
-        submitting.value = false
-        return
-      }
-      await routingApi.createRule({
-        layer: ruleForm.layer,
-        target,
-        metric: ruleForm.metric,
-        window_unit: ruleForm.window_unit,
-        threshold: ruleForm.threshold,
-        action: 'REJECT',
-        remark: ruleForm.remark || undefined,
-      })
-    }
-    ElMessage.success('已保存')
-    ruleVisible.value = false
-    loadRules()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function onRemoveRule(row: RoutingRule) {
-  try {
-    await routingApi.removeRule(row.id)
-    ElMessage.success('已删除')
-    loadRules()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-function openKillCreate() {
-  Object.assign(killForm, { layer: 'SYSTEM', reason: '' })
-  Object.assign(killTarget, { alias: '', system_code: '', module: '', user: '', key_prefix: '' })
-  killVisible.value = true
-}
-
-async function onSubmitKill() {
-  if (!killForm.reason.trim()) {
-    ElMessage.warning('原因必填')
-    return
-  }
-  const keys = TARGET_KEYS[killForm.layer] ?? []
-  const target = buildTarget(killTarget, keys)
-  if (keys.some((key) => !target[key])) {
-    ElMessage.warning('请填全关停对象字段')
-    return
-  }
-  submitting.value = true
-  try {
-    await routingApi.createKill({ layer: killForm.layer, target, reason: killForm.reason })
-    ElMessage.success('关停已生效')
-    killVisible.value = false
-    loadKills()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function onLift(row: RoutingKill) {
-  try {
-    await routingApi.liftKill(row.id)
-    ElMessage.success('已解除')
-    loadKills()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-onMounted(() => {
-  loadRules()
-  loadKills()
-})
-</script>
 
 <style scoped>
 .toolbar {

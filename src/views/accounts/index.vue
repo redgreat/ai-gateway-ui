@@ -1,3 +1,38 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { Refresh } from '@element-plus/icons-vue';
+import { staffApi } from '@/api';
+import type { StaffItem } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const loading = ref(false);
+const rows = ref<StaffItem[]>([]);
+const total = ref(0);
+const query = reactive({ page: 1, size: 20, keyword: '' });
+
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await staffApi.list(query);
+    rows.value = data.items;
+    total.value = data.total;
+  } catch (error) {
+    ElMessage.error((error as ApiFail)?.message || '加载失败');
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(load);
+</script>
+
 <template>
   <div>
     <el-card>
@@ -44,38 +79,6 @@
     </el-card>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Refresh } from '@element-plus/icons-vue'
-import { staffApi, type StaffItem } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const loading = ref(false)
-const rows = ref<StaffItem[]>([])
-const total = ref(0)
-const query = reactive({ page: 1, size: 20, keyword: '' })
-
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await staffApi.list(query)
-    rows.value = data.items
-    total.value = data.total
-  } catch (error) {
-    ElMessage.error((error as ApiFail)?.message || '加载失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(load)
-</script>
 
 <style scoped>
 .toolbar {

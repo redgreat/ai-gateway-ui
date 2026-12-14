@@ -1,3 +1,132 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import { Plus } from '@element-plus/icons-vue';
+import { keysApi, systemsApi } from '@/api';
+import type { ApiKeyItem, SystemInfo } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const loading = ref(false);
+const submitting = ref(false);
+const rows = ref<ApiKeyItem[]>([]);
+const total = ref(0);
+const query = reactive({
+page: 1,
+size: 20,
+keyword: '',
+key_type: '',
+});
+
+const createVisible = ref(false);
+const form = reactive({
+name: '',
+key_type: 'MODEL',
+owner_type: 'SYSTEM',
+bound_system_id: '',
+expires_at: null as Date | null,
+remark: '',
+});
+const systemOptions = ref<SystemInfo[]>([]);
+
+const plaintextVisible = ref(false);
+const plaintext = ref('');
+
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+function errMsg(error: unknown) {
+  return (error as ApiFail)?.message || '操作失败';
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await keysApi.list(query);
+    rows.value = data.items;
+    total.value = data.total;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function openCreate() {
+  Object.assign(form, {
+name: '',
+key_type: 'MODEL',
+owner_type: 'SYSTEM',
+bound_system_id: '',
+expires_at: null,
+remark: '',
+});
+  if (systemOptions.value.length === 0) {
+    const { data } = await systemsApi.list({ page: 1, size: 100 });
+    systemOptions.value = data.items;
+  }
+  createVisible.value = true;
+}
+
+async function onCreate() {
+  if (!form.name.trim()) {
+    ElMessage.warning('请输入名称');
+    return;
+  }
+  if (form.owner_type === 'SYSTEM' && !form.bound_system_id) {
+    ElMessage.warning('请选择绑定系统');
+    return;
+  }
+  submitting.value = true;
+  try {
+    const { data } = await keysApi.create({
+      name: form.name,
+      key_type: form.key_type,
+      owner_type: form.owner_type,
+      bound_system_id: form.owner_type === 'SYSTEM'
+? form.bound_system_id
+: undefined,
+      expires_at: form.expires_at
+? form.expires_at.toISOString()
+: undefined,
+      remark: form.remark || undefined,
+    });
+    createVisible.value = false;
+    if (data.plaintext) {
+      plaintext.value = data.plaintext;
+      plaintextVisible.value = true;
+    }
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function copyPlaintext() {
+  await navigator.clipboard.writeText(plaintext.value);
+  ElMessage.success('已复制');
+}
+
+async function onToggle(row: ApiKeyItem, enable: boolean) {
+  try {
+    if (enable) {
+      await keysApi.enable(row.id);
+    } else {
+      await keysApi.disable(row.id);
+    }
+    ElMessage.success(enable ? '已启用' : '已停用');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+onMounted(load);
+</script>
+
 <template>
   <div>
     <el-card>
@@ -40,7 +169,9 @@
               link
               type="danger"
               @click="onToggle(row, false)"
-            >停用</el-button>
+            >
+停用
+</el-button>
             <el-button v-else v-permission="'apikey:edit'" link type="success" @click="onToggle(row, true)">启用</el-button>
           </template>
         </el-table-column>
@@ -104,109 +235,6 @@
     </el-dialog>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { keysApi, systemsApi, type ApiKeyItem, type SystemInfo } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const loading = ref(false)
-const submitting = ref(false)
-const rows = ref<ApiKeyItem[]>([])
-const total = ref(0)
-const query = reactive({ page: 1, size: 20, keyword: '', key_type: '' })
-
-const createVisible = ref(false)
-const form = reactive({ name: '', key_type: 'MODEL', owner_type: 'SYSTEM', bound_system_id: '', expires_at: null as Date | null, remark: '' })
-const systemOptions = ref<SystemInfo[]>([])
-
-const plaintextVisible = ref(false)
-const plaintext = ref('')
-
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-function errMsg(error: unknown) {
-  return (error as ApiFail)?.message || '操作失败'
-}
-
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await keysApi.list(query)
-    rows.value = data.items
-    total.value = data.total
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-async function openCreate() {
-  Object.assign(form, { name: '', key_type: 'MODEL', owner_type: 'SYSTEM', bound_system_id: '', expires_at: null, remark: '' })
-  if (systemOptions.value.length === 0) {
-    const { data } = await systemsApi.list({ page: 1, size: 100 })
-    systemOptions.value = data.items
-  }
-  createVisible.value = true
-}
-
-async function onCreate() {
-  if (!form.name.trim()) {
-    ElMessage.warning('请输入名称')
-    return
-  }
-  if (form.owner_type === 'SYSTEM' && !form.bound_system_id) {
-    ElMessage.warning('请选择绑定系统')
-    return
-  }
-  submitting.value = true
-  try {
-    const { data } = await keysApi.create({
-      name: form.name,
-      key_type: form.key_type,
-      owner_type: form.owner_type,
-      bound_system_id: form.owner_type === 'SYSTEM' ? form.bound_system_id : undefined,
-      expires_at: form.expires_at ? form.expires_at.toISOString() : undefined,
-      remark: form.remark || undefined,
-    })
-    createVisible.value = false
-    if (data.plaintext) {
-      plaintext.value = data.plaintext
-      plaintextVisible.value = true
-    }
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function copyPlaintext() {
-  await navigator.clipboard.writeText(plaintext.value)
-  ElMessage.success('已复制')
-}
-
-async function onToggle(row: ApiKeyItem, enable: boolean) {
-  try {
-    if (enable) {
-      await keysApi.enable(row.id)
-    } else {
-      await keysApi.disable(row.id)
-    }
-    ElMessage.success(enable ? '已启用' : '已停用')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-onMounted(load)
-</script>
 
 <style scoped>
 .toolbar {

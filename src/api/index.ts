@@ -1,4 +1,4 @@
-import request from '@/utils/request'
+import request from '@/utils/request';
 import type {
   ApiKeyItem,
   CallLog,
@@ -11,9 +11,9 @@ import type {
   RoutingRule,
   StaffItem,
   SystemInfo,
-} from './types'
+} from './types';
 
-export * from './types'
+export * from './types';
 
 // ---- 渠道 ----
 export const channelsApi = {
@@ -29,7 +29,7 @@ export const channelsApi = {
   updateModel: (modelId: string, body: Record<string, unknown>) =>
     request.put(`/api/v1/admin/channels/channel-models/${modelId}`, body),
   removeModel: (modelId: string) => request.delete(`/api/v1/admin/channels/channel-models/${modelId}`),
-}
+};
 
 // ---- 模型别名 ----
 export const modelsApi = {
@@ -45,7 +45,7 @@ export const modelsApi = {
   updateRoute: (routeId: string, body: Record<string, unknown>) =>
     request.put(`/api/v1/admin/model-aliases/routes/${routeId}`, body),
   removeRoute: (routeId: string) => request.delete(`/api/v1/admin/model-aliases/routes/${routeId}`),
-}
+};
 
 // ---- 系统对接 ----
 export const systemsApi = {
@@ -56,7 +56,7 @@ export const systemsApi = {
   enable: (id: string, version: number) => request.post(`/api/v1/admin/systems/${id}/enable`, { version }),
   disable: (id: string, version: number) => request.post(`/api/v1/admin/systems/${id}/disable`, { version }),
   modules: (params?: Record<string, unknown>) => request.get('/api/v1/admin/systems/modules', { params }),
-}
+};
 
 // ---- API Key ----
 export const keysApi = {
@@ -65,7 +65,7 @@ export const keysApi = {
   detail: (id: string) => request.get<ApiKeyItem>(`/api/v1/admin/api-keys/${id}`),
   disable: (id: string) => request.post(`/api/v1/admin/api-keys/${id}/disable`),
   enable: (id: string) => request.post(`/api/v1/admin/api-keys/${id}/enable`),
-}
+};
 
 // ---- 路由策略 ----
 export const routingApi = {
@@ -76,7 +76,7 @@ export const routingApi = {
   listKills: (params: Record<string, unknown>) => request.get<Page<RoutingKill>>('/api/v1/admin/routing-kills', { params }),
   createKill: (body: Record<string, unknown>) => request.post<RoutingKill>('/api/v1/admin/routing-kills', body),
   liftKill: (id: string) => request.post(`/api/v1/admin/routing-kills/${id}/lift`),
-}
+};
 
 // ---- 账号 ----
 export const staffApi = {
@@ -84,10 +84,10 @@ export const staffApi = {
   detail: (id: string) => request.get<StaffItem>(`/api/v1/admin/staff/${id}`),
   enable: (id: string) => request.post(`/api/v1/admin/staff/${id}/enable`),
   disable: (id: string) => request.post(`/api/v1/admin/staff/${id}/disable`),
-}
+};
 
 // ---- 调用日志 ----
 export const logsApi = {
   list: (params: Record<string, unknown>) => request.get<Page<CallLog>>('/api/v1/admin/call-logs', { params }),
   detail: (requestId: string) => request.get<CallLog>(`/api/v1/admin/call-logs/${requestId}`),
-}
+};

@@ -1,3 +1,138 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import { channelsApi, modelsApi } from '@/api';
+import type { AliasRoute, ModelAlias, ModelRevision } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const route = useRoute();
+const id = route.params.id as string;
+
+const loading = ref(false);
+const submitting = ref(false);
+const alias = ref<ModelAlias | null>(null);
+const routes = ref<AliasRoute[]>([]);
+const revisions = ref<ModelRevision[]>([]);
+
+const routeVisible = ref(false);
+const routeForm = reactive({ channel_model_id: '', weight: 1 });
+const channelModelOptions = ref<{ id: string; label: string }[]>([]);
+
+const statusText = computed(() => ({ DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用' }[alias.value?.status || ''] || alias.value?.status));
+
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+function errMsg(error: unknown) {
+  return (error as ApiFail)?.message || '操作失败';
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await modelsApi.detail(id);
+    alias.value = data;
+    routes.value = data.routes || [];
+    const revResp = await modelsApi.revisions(id);
+    revisions.value = revResp.data.items || [];
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function openAddRoute() {
+  // 加载所有启用渠道的上游模型作为选项
+  channelModelOptions.value = [];
+  const { data } = await channelsApi.list({ page: 1, size: 100 });
+  for (const channel of data.items) {
+    const modelsResp = await channelsApi.listModels(channel.id);
+    for (const model of modelsResp.data.items || []) {
+      channelModelOptions.value.push({
+        id: model.id,
+        label: `${channel.name} / ${model.upstream_model}`,
+      });
+    }
+  }
+  routeVisible.value = true;
+}
+
+async function onAddRoute() {
+  if (!routeForm.channel_model_id) {
+    ElMessage.warning('请选择渠道模型');
+    return;
+  }
+  submitting.value = true;
+  try {
+    await modelsApi.addRoute(id, { channel_model_id: routeForm.channel_model_id, weight: routeForm.weight });
+    ElMessage.success('已添加');
+    routeVisible.value = false;
+    routeForm.channel_model_id = '';
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function onWeightChange(row: AliasRoute, weight: number) {
+  try {
+    await modelsApi.updateRoute(row.id, { weight });
+    row.weight = weight;
+    ElMessage.success('权重已更新');
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onRemoveRoute(row: AliasRoute) {
+  try {
+    await modelsApi.removeRoute(row.id);
+    ElMessage.success('已移除');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onPublish() {
+  try {
+    await modelsApi.publish(id, alias.value!.version);
+    ElMessage.success('已发布');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onDisable() {
+  try {
+    await modelsApi.disable(id, alias.value!.version);
+    ElMessage.success('已停用');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onRollback(row: ModelRevision) {
+  try {
+    await modelsApi.rollback(id, row.id);
+    ElMessage.success(`已回滚到修订 ${row.revision_no}`);
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+onMounted(load);
+</script>
+
 <template>
   <div v-loading="loading">
     <el-card v-if="alias">
@@ -12,14 +147,18 @@
               type="success"
               size="small"
               @click="onPublish"
-            >发布</el-button>
+            >
+发布
+</el-button>
             <el-button
               v-if="alias.status === 'PUBLISHED'"
               v-permission="'model:publish'"
               type="danger"
               size="small"
               @click="onDisable"
-            >停用</el-button>
+            >
+停用
+</el-button>
           </div>
         </div>
       </template>
@@ -106,138 +245,6 @@
     </el-dialog>
   </div>
 </template>
-
-<script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { channelsApi, modelsApi, type AliasRoute, type ModelAlias, type ModelRevision } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const route = useRoute()
-const id = route.params.id as string
-
-const loading = ref(false)
-const submitting = ref(false)
-const alias = ref<ModelAlias | null>(null)
-const routes = ref<AliasRoute[]>([])
-const revisions = ref<ModelRevision[]>([])
-
-const routeVisible = ref(false)
-const routeForm = reactive({ channel_model_id: '', weight: 1 })
-const channelModelOptions = ref<{ id: string; label: string }[]>([])
-
-const statusText = computed(() => ({ DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用' }[alias.value?.status || ''] || alias.value?.status))
-
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-function errMsg(error: unknown) {
-  return (error as ApiFail)?.message || '操作失败'
-}
-
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await modelsApi.detail(id)
-    alias.value = data
-    routes.value = data.routes || []
-    const revResp = await modelsApi.revisions(id)
-    revisions.value = revResp.data.items || []
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-async function openAddRoute() {
-  // 加载所有启用渠道的上游模型作为选项
-  channelModelOptions.value = []
-  const { data } = await channelsApi.list({ page: 1, size: 100 })
-  for (const channel of data.items) {
-    const modelsResp = await channelsApi.listModels(channel.id)
-    for (const model of modelsResp.data.items || []) {
-      channelModelOptions.value.push({
-        id: model.id,
-        label: `${channel.name} / ${model.upstream_model}`,
-      })
-    }
-  }
-  routeVisible.value = true
-}
-
-async function onAddRoute() {
-  if (!routeForm.channel_model_id) {
-    ElMessage.warning('请选择渠道模型')
-    return
-  }
-  submitting.value = true
-  try {
-    await modelsApi.addRoute(id, { channel_model_id: routeForm.channel_model_id, weight: routeForm.weight })
-    ElMessage.success('已添加')
-    routeVisible.value = false
-    routeForm.channel_model_id = ''
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function onWeightChange(row: AliasRoute, weight: number) {
-  try {
-    await modelsApi.updateRoute(row.id, { weight })
-    row.weight = weight
-    ElMessage.success('权重已更新')
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onRemoveRoute(row: AliasRoute) {
-  try {
-    await modelsApi.removeRoute(row.id)
-    ElMessage.success('已移除')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onPublish() {
-  try {
-    await modelsApi.publish(id, alias.value!.version)
-    ElMessage.success('已发布')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onDisable() {
-  try {
-    await modelsApi.disable(id, alias.value!.version)
-    ElMessage.success('已停用')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onRollback(row: ModelRevision) {
-  try {
-    await modelsApi.rollback(id, row.id)
-    ElMessage.success(`已回滚到修订 ${row.revision_no}`)
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-onMounted(load)
-</script>
 
 <style scoped>
 .header {

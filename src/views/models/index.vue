@@ -1,3 +1,105 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import { Plus } from '@element-plus/icons-vue';
+import { modelsApi } from '@/api';
+import type { ModelAlias } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const router = useRouter();
+const loading = ref(false);
+const submitting = ref(false);
+const rows = ref<ModelAlias[]>([]);
+const total = ref(0);
+const query = reactive({
+page: 1,
+size: 20,
+keyword: '',
+status: '',
+});
+
+const createVisible = ref(false);
+const createForm = reactive({ alias: '', modality: 'CHAT', description: '' });
+
+function statusText(status: string) {
+  return { DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用' }[status] || status;
+}
+function statusType(status: string) {
+  return status === 'PUBLISHED'
+? 'success'
+: status === 'DISABLED'
+? 'info'
+: 'warning';
+}
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+function errMsg(error: unknown) {
+  return (error as ApiFail)?.message || '操作失败';
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await modelsApi.list(query);
+    rows.value = data.items;
+    total.value = data.total;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openCreate() {
+  Object.assign(createForm, { alias: '', modality: 'CHAT', description: '' });
+  createVisible.value = true;
+}
+
+async function onCreate() {
+  if (!createForm.alias.trim()) {
+    ElMessage.warning('请输入别名');
+    return;
+  }
+  submitting.value = true;
+  try {
+    await modelsApi.create({ ...createForm });
+    ElMessage.success('创建成功');
+    createVisible.value = false;
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function onPublish(row: ModelAlias) {
+  try {
+    await modelsApi.publish(row.id, row.version);
+    ElMessage.success('已发布');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onDisable(row: ModelAlias) {
+  try {
+    await modelsApi.disable(row.id, row.version);
+    ElMessage.success('已停用');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+onMounted(load);
+</script>
+
 <template>
   <div>
     <el-card>
@@ -36,14 +138,18 @@
               link
               type="success"
               @click="onPublish(row)"
-            >发布</el-button>
+            >
+发布
+</el-button>
             <el-button
               v-if="row.status === 'PUBLISHED'"
               v-permission="'model:publish'"
               link
               type="danger"
               @click="onDisable(row)"
-            >停用</el-button>
+            >
+停用
+</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -82,96 +188,6 @@
     </el-dialog>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { modelsApi, type ModelAlias } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const router = useRouter()
-const loading = ref(false)
-const submitting = ref(false)
-const rows = ref<ModelAlias[]>([])
-const total = ref(0)
-const query = reactive({ page: 1, size: 20, keyword: '', status: '' })
-
-const createVisible = ref(false)
-const createForm = reactive({ alias: '', modality: 'CHAT', description: '' })
-
-function statusText(status: string) {
-  return { DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用' }[status] || status
-}
-function statusType(status: string) {
-  return status === 'PUBLISHED' ? 'success' : status === 'DISABLED' ? 'info' : 'warning'
-}
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-function errMsg(error: unknown) {
-  return (error as ApiFail)?.message || '操作失败'
-}
-
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await modelsApi.list(query)
-    rows.value = data.items
-    total.value = data.total
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-function openCreate() {
-  Object.assign(createForm, { alias: '', modality: 'CHAT', description: '' })
-  createVisible.value = true
-}
-
-async function onCreate() {
-  if (!createForm.alias.trim()) {
-    ElMessage.warning('请输入别名')
-    return
-  }
-  submitting.value = true
-  try {
-    await modelsApi.create({ ...createForm })
-    ElMessage.success('创建成功')
-    createVisible.value = false
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function onPublish(row: ModelAlias) {
-  try {
-    await modelsApi.publish(row.id, row.version)
-    ElMessage.success('已发布')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onDisable(row: ModelAlias) {
-  try {
-    await modelsApi.disable(row.id, row.version)
-    ElMessage.success('已停用')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-onMounted(load)
-</script>
 
 <style scoped>
 .toolbar {

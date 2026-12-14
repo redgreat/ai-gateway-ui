@@ -1,3 +1,127 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessageBox } from 'element-plus';
+import {
+  ArrowDown,
+  Connection,
+  DataAnalysis,
+  Document,
+  Key,
+  Monitor,
+  Operation,
+  PieChart,
+  User,
+  UserFilled,
+} from '@element-plus/icons-vue';
+import { useAuthStore } from '@/stores/auth';
+
+const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
+
+interface MenuItem {
+  path: string
+  title: string
+  icon: unknown
+  widget?: string
+}
+
+// 侧栏分组与原型信息架构一致：概览 / 接入管理 / 应用与权限 / 监控与审计 / 系统管理
+const menuGroups: { title: string; items: MenuItem[] }[] = [
+  {
+title: '总览',
+items: [
+{ path: '/dashboard', title: '概览', icon: PieChart },
+],
+},
+  {
+    title: '接入管理',
+    items: [
+      {
+path: '/channels',
+title: '渠道',
+icon: Connection,
+widget: 'channel:view',
+},
+      {
+path: '/models',
+title: '模型',
+icon: Operation,
+widget: 'model:view',
+},
+      {
+path: '/routing',
+title: '路由策略',
+icon: DataAnalysis,
+widget: 'routing:view',
+},
+    ],
+  },
+  {
+    title: '应用与权限',
+    items: [
+      {
+path: '/systems',
+title: '系统对接',
+icon: Monitor,
+widget: 'system:view',
+},
+      {
+path: '/keys',
+title: 'API Key',
+icon: Key,
+widget: 'apikey:view',
+},
+    ],
+  },
+  {
+title: '监控与审计',
+items: [
+{
+path: '/logs',
+title: '调用日志',
+icon: Document,
+widget: 'log:view',
+},
+],
+},
+  {
+    title: '系统管理',
+    items: [
+      {
+path: '/staff',
+title: '账号',
+icon: User,
+widget: 'staff:view',
+},
+      {
+path: '/roles',
+title: '角色与菜单',
+icon: UserFilled,
+widget: 'staff:view',
+},
+    ],
+  },
+];
+
+function visibleItems(group: { items: MenuItem[] }) {
+  return group.items.filter((item) => !item.widget || auth.hasPermission(item.widget));
+}
+
+const activeMenu = computed(() => {
+  if (route.path.startsWith('/models')) return '/models';
+  return route.path;
+});
+
+async function onCommand(command: string) {
+  if (command !== 'logout') return;
+  await ElMessageBox.confirm('确定退出登录？', '提示', { type: 'warning' });
+  auth.logout();
+  router.push('/login');
+}
+</script>
+
 <template>
   <el-container class="layout">
     <el-aside width="220px" class="aside">
@@ -27,7 +151,7 @@
         <el-dropdown @command="onCommand">
           <span class="user-entry">
             {{ auth.staff?.name || '用户' }}
-            <el-icon><arrow-down /></el-icon>
+            <el-icon><ArrowDown /></el-icon>
           </span>
           <template #dropdown>
             <el-dropdown-menu>
@@ -43,80 +167,6 @@
     </el-container>
   </el-container>
 </template>
-
-<script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
-import {
-  ArrowDown,
-  Connection,
-  DataAnalysis,
-  Document,
-  Key,
-  Monitor,
-  Operation,
-  PieChart,
-  User,
-  UserFilled,
-} from '@element-plus/icons-vue'
-import { useAuthStore } from '@/stores/auth'
-
-const route = useRoute()
-const router = useRouter()
-const auth = useAuthStore()
-
-interface MenuItem {
-  path: string
-  title: string
-  icon: unknown
-  widget?: string
-}
-
-// 侧栏分组与原型信息架构一致：概览 / 接入管理 / 应用与权限 / 监控与审计 / 系统管理
-const menuGroups: { title: string; items: MenuItem[] }[] = [
-  { title: '总览', items: [{ path: '/dashboard', title: '概览', icon: PieChart }] },
-  {
-    title: '接入管理',
-    items: [
-      { path: '/channels', title: '渠道', icon: Connection, widget: 'channel:view' },
-      { path: '/models', title: '模型', icon: Operation, widget: 'model:view' },
-      { path: '/routing', title: '路由策略', icon: DataAnalysis, widget: 'routing:view' },
-    ],
-  },
-  {
-    title: '应用与权限',
-    items: [
-      { path: '/systems', title: '系统对接', icon: Monitor, widget: 'system:view' },
-      { path: '/keys', title: 'API Key', icon: Key, widget: 'apikey:view' },
-    ],
-  },
-  { title: '监控与审计', items: [{ path: '/logs', title: '调用日志', icon: Document, widget: 'log:view' }] },
-  {
-    title: '系统管理',
-    items: [
-      { path: '/staff', title: '账号', icon: User, widget: 'staff:view' },
-      { path: '/roles', title: '角色与菜单', icon: UserFilled, widget: 'staff:view' },
-    ],
-  },
-]
-
-function visibleItems(group: { items: MenuItem[] }) {
-  return group.items.filter((item) => !item.widget || auth.hasPermission(item.widget))
-}
-
-const activeMenu = computed(() => {
-  if (route.path.startsWith('/models')) return '/models'
-  return route.path
-})
-
-async function onCommand(command: string) {
-  if (command !== 'logout') return
-  await ElMessageBox.confirm('确定退出登录？', '提示', { type: 'warning' })
-  auth.logout()
-  router.push('/login')
-}
-</script>
 
 <style scoped>
 .layout {

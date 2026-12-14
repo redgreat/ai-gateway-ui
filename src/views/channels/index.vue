@@ -1,3 +1,198 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage } from 'element-plus';
+import type { FormInstance, FormRules } from 'element-plus';
+import { Plus } from '@element-plus/icons-vue';
+import { channelsApi } from '@/api';
+import type { Channel, ChannelModel } from '@/api';
+import type { ApiFail } from '@/utils/request';
+
+const loading = ref(false);
+const submitting = ref(false);
+const rows = ref<Channel[]>([]);
+const total = ref(0);
+const testingId = ref('');
+const query = reactive({
+page: 1,
+size: 20,
+keyword: '',
+admin_status: '',
+});
+
+const createVisible = ref(false);
+const createFormRef = ref<FormInstance>();
+const createForm = reactive({
+name: '',
+protocol: 'OPENAI_COMPATIBLE',
+base_url: '',
+secret: '',
+remark: '',
+});
+const createRules: FormRules = {
+  name: [
+{ required: true, message: '请输入名称', trigger: 'blur' },
+],
+  base_url: [
+{ required: true, message: '请输入 Base URL', trigger: 'blur' },
+],
+  secret: [
+{ required: true, message: '请输入上游密钥', trigger: 'blur' },
+],
+};
+
+const detailVisible = ref(false);
+const current = ref<Channel | null>(null);
+const channelModels = ref<ChannelModel[]>([]);
+const modelFormVisible = ref(false);
+const modelForm = reactive({ upstream_model: '', modality: 'CHAT', stream: true });
+
+function statusText(status: string) {
+  return { PENDING: '待验证', ACTIVE: '已启用', DISABLED: '已停用' }[status] || status;
+}
+function statusType(status: string) {
+  return status === 'ACTIVE'
+? 'success'
+: status === 'DISABLED'
+? 'info'
+: 'warning';
+}
+function formatTime(value: string) {
+  return value
+? new Date(value).toLocaleString('zh-CN', { hour12: false })
+: '-';
+}
+function errMsg(error: unknown) {
+  return (error as ApiFail)?.message || '操作失败';
+}
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await channelsApi.list(query);
+    rows.value = data.items;
+    total.value = data.total;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openCreate() {
+  Object.assign(createForm, {
+name: '',
+protocol: 'OPENAI_COMPATIBLE',
+base_url: '',
+secret: '',
+remark: '',
+});
+  createVisible.value = true;
+}
+
+async function onCreate() {
+  await createFormRef.value?.validate();
+  submitting.value = true;
+  try {
+    await channelsApi.create({ ...createForm });
+    ElMessage.success('创建成功');
+    createVisible.value = false;
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function openDetail(row: Channel) {
+  current.value = row;
+  detailVisible.value = true;
+  const { data } = await channelsApi.listModels(row.id);
+  channelModels.value = data.items || [];
+}
+
+async function onTest(row: Channel) {
+  testingId.value = row.id;
+  try {
+    const { data } = await channelsApi.test(row.id);
+    if (data.ok) {
+      ElMessage.success(`测连通过（${data.latency_ms ?? '-'}ms）`);
+    } else {
+      ElMessage.error(`测连失败：${data.error || '上游无响应'}`);
+    }
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    testingId.value = '';
+  }
+}
+
+async function onActivate(row: Channel) {
+  try {
+    await channelsApi.activate(row.id, row.version);
+    ElMessage.success('已启用');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onDisable(row: Channel) {
+  try {
+    await channelsApi.disable(row.id, row.version);
+    ElMessage.success('已停用');
+    load();
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onAddModel() {
+  if (!modelForm.upstream_model.trim()) {
+    ElMessage.warning('请输入模型名');
+    return;
+  }
+  submitting.value = true;
+  try {
+    await channelsApi.addModel(current.value!.id, {
+      upstream_model: modelForm.upstream_model,
+      modality: modelForm.modality,
+      capabilities: { stream: modelForm.stream },
+    });
+    ElMessage.success('已添加');
+    modelFormVisible.value = false;
+    modelForm.upstream_model = '';
+    openDetail(current.value!);
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function onToggleModel(row: ChannelModel, enabled: boolean) {
+  try {
+    await channelsApi.updateModel(row.id, { version: row.version, is_enabled: enabled });
+    row.is_enabled = enabled;
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+async function onRemoveModel(row: ChannelModel) {
+  try {
+    await channelsApi.removeModel(row.id);
+    ElMessage.success('已删除');
+    openDetail(current.value!);
+  } catch (error) {
+    ElMessage.error(errMsg(error));
+  }
+}
+
+onMounted(load);
+</script>
+
 <template>
   <div>
     <el-card>
@@ -43,14 +238,18 @@
               link
               type="success"
               @click="onActivate(row)"
-            >启用</el-button>
+            >
+启用
+</el-button>
             <el-button
               v-if="row.admin_status === 'ACTIVE'"
               v-permission="'channel:edit'"
               link
               type="danger"
               @click="onDisable(row)"
-            >停用</el-button>
+            >
+停用
+</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -161,170 +360,6 @@
     </el-dialog>
   </div>
 </template>
-
-<script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { channelsApi, type Channel, type ChannelModel } from '@/api'
-import type { ApiFail } from '@/utils/request'
-
-const loading = ref(false)
-const submitting = ref(false)
-const rows = ref<Channel[]>([])
-const total = ref(0)
-const testingId = ref('')
-const query = reactive({ page: 1, size: 20, keyword: '', admin_status: '' })
-
-const createVisible = ref(false)
-const createFormRef = ref<FormInstance>()
-const createForm = reactive({ name: '', protocol: 'OPENAI_COMPATIBLE', base_url: '', secret: '', remark: '' })
-const createRules: FormRules = {
-  name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
-  base_url: [{ required: true, message: '请输入 Base URL', trigger: 'blur' }],
-  secret: [{ required: true, message: '请输入上游密钥', trigger: 'blur' }],
-}
-
-const detailVisible = ref(false)
-const current = ref<Channel | null>(null)
-const channelModels = ref<ChannelModel[]>([])
-const modelFormVisible = ref(false)
-const modelForm = reactive({ upstream_model: '', modality: 'CHAT', stream: true })
-
-function statusText(status: string) {
-  return { PENDING: '待验证', ACTIVE: '已启用', DISABLED: '已停用' }[status] || status
-}
-function statusType(status: string) {
-  return status === 'ACTIVE' ? 'success' : status === 'DISABLED' ? 'info' : 'warning'
-}
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-function errMsg(error: unknown) {
-  return (error as ApiFail)?.message || '操作失败'
-}
-
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await channelsApi.list(query)
-    rows.value = data.items
-    total.value = data.total
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    loading.value = false
-  }
-}
-
-function openCreate() {
-  Object.assign(createForm, { name: '', protocol: 'OPENAI_COMPATIBLE', base_url: '', secret: '', remark: '' })
-  createVisible.value = true
-}
-
-async function onCreate() {
-  await createFormRef.value?.validate()
-  submitting.value = true
-  try {
-    await channelsApi.create({ ...createForm })
-    ElMessage.success('创建成功')
-    createVisible.value = false
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function openDetail(row: Channel) {
-  current.value = row
-  detailVisible.value = true
-  const { data } = await channelsApi.listModels(row.id)
-  channelModels.value = data.items || []
-}
-
-async function onTest(row: Channel) {
-  testingId.value = row.id
-  try {
-    const { data } = await channelsApi.test(row.id)
-    if (data.ok) {
-      ElMessage.success(`测连通过（${data.latency_ms ?? '-'}ms）`)
-    } else {
-      ElMessage.error(`测连失败：${data.error || '上游无响应'}`)
-    }
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    testingId.value = ''
-  }
-}
-
-async function onActivate(row: Channel) {
-  try {
-    await channelsApi.activate(row.id, row.version)
-    ElMessage.success('已启用')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onDisable(row: Channel) {
-  try {
-    await channelsApi.disable(row.id, row.version)
-    ElMessage.success('已停用')
-    load()
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onAddModel() {
-  if (!modelForm.upstream_model.trim()) {
-    ElMessage.warning('请输入模型名')
-    return
-  }
-  submitting.value = true
-  try {
-    await channelsApi.addModel(current.value!.id, {
-      upstream_model: modelForm.upstream_model,
-      modality: modelForm.modality,
-      capabilities: { stream: modelForm.stream },
-    })
-    ElMessage.success('已添加')
-    modelFormVisible.value = false
-    modelForm.upstream_model = ''
-    openDetail(current.value!)
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  } finally {
-    submitting.value = false
-  }
-}
-
-async function onToggleModel(row: ChannelModel, enabled: boolean) {
-  try {
-    await channelsApi.updateModel(row.id, { version: row.version, is_enabled: enabled })
-    row.is_enabled = enabled
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-async function onRemoveModel(row: ChannelModel) {
-  try {
-    await channelsApi.removeModel(row.id)
-    ElMessage.success('已删除')
-    openDetail(current.value!)
-  } catch (error) {
-    ElMessage.error(errMsg(error))
-  }
-}
-
-onMounted(load)
-</script>
 
 <style scoped>
 .toolbar {
